@@ -1,9 +1,10 @@
+import { prepareEditor, edit, edited, check } from './editor.js?v=6'
 import { scenes } from './scenes.js?v=5'
 import { create, press, step, orient, HZ, W, H } from './physics.js'
 import { renderer } from './render.js'
-import { shuffle, shapes } from './layout.js?v=4'
-import { nextDecision } from './planner.js?v=4'
-import results from './results.js?v=4'
+import { shuffle, shapes } from './layout.js?v=6'
+import { nextDecision } from './planner.js?v=6'
+import results from './general.js?v=6'
 import { makeClock } from './clock.js'
 
 const $ = (s) => document.querySelector(s)
@@ -24,10 +25,12 @@ let env,
   active,
   bot,
   pending,
+  physicsOnly = false,
   policyOnly = false,
   deep = false,
   config = {},
   seed,
+  validatedSeed,
   thinking = 0,
   shuffled = false,
   strokes = 0,
@@ -118,7 +121,15 @@ function reset(reuse = false) {
     seed = Math.floor(Math.random() * 2 ** 32)
     if (!$('#repeat').checked) config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {}
   }
-  env = create(seed, config)
+  try {
+    env = create(seed, config)
+  } catch (error) {
+    if (!$('#repeat').checked || validatedSeed === undefined) throw error
+    // A dense custom chamber can defeat the randomized packing order.
+    seed = validatedSeed
+    env = create(seed, config)
+  }
+  validatedSeed = seed
   decorate(env.layout, reuse !== true)
   thinking = 0
   $('#target').textContent = '/ ' + env.rings.length
@@ -132,7 +143,14 @@ function reset(reuse = false) {
   border.style.clipPath = glass.style.clipPath
   strokes = 0
   lastStroke = -Infinity
-  if (first) {
+  const compact = env.layout?.height < 116
+  $('#stage').classList.toggle('compact', compact)
+  $('#stage').style.setProperty(
+    '--liquid',
+    compact ? (89.9 * env.layout.height) / W + 'cqw' : '0cqw',
+  )
+  $('#stage').style.height = compact ? 12 + (89.9 * env.layout.height) / W + 'cqw' : ''
+  if (first && !env.layout) {
     // Paused display pose, released into the regular integrator on first input.
     const pose = [
       [30, 83, 0.68, 0.5],
@@ -147,8 +165,8 @@ function reset(reuse = false) {
       Object.assign(r, { x, y, nx, ny, nz: 1 })
       orient(r)
     })
-    first = false
   }
+  first = false
   clock = makeClock(tick)
   active = false
   assisted = false
@@ -165,7 +183,7 @@ function fire(i, power) {
   strokes++
   if (bot)
     $('#hint').textContent =
-      (policyOnly ? 'Policy' : deep ? 'Search' : 'Planner') +
+      (policyOnly ? 'Policy' : deep ? 'Search' : physicsOnly ? 'Physics' : 'Planner') +
       ' · ' +
       strokes +
       (strokes === 1 ? ' press' : ' presses') +
@@ -186,6 +204,7 @@ function stopAgent() {
   }
   bot = null
   pending = null
+  physicsOnly = false
   policyOnly = false
   deep = false
 }
@@ -195,9 +214,10 @@ function requestPlan(ahead) {
     env,
     ahead,
     adjustable: !!mode,
+    physicsOnly,
     policyOnly,
     deep,
-    seed: ahead === 0 ? Math.floor(Math.random() * 2 ** 32) : undefined,
+    seed: ahead === 0 ? seed : undefined,
   })
 }
 function tick() {
@@ -219,6 +239,8 @@ function tick() {
     const record = best(),
       pb =
         !shuffled &&
+        !config.outlets &&
+        !config.pegs &&
         env.rings.length === 6 &&
         env.gain === 1 &&
         !env.tilt &&
@@ -245,7 +267,7 @@ function frame(now) {
     for (let i = 0; i < 2; i++) {
       buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
     }
-    if (dt || !env.tick) draw(env, Math.min(dt, 0.05))
+    if (dt || !env.tick) draw(env, Math.min(dt, 0.05), $('#currents').checked)
     if (active) ui()
   }
   requestAnimationFrame(frame)
@@ -352,13 +374,19 @@ $('#classic').onclick = () => {
   reset()
 }
 for (const [label, key] of [
-  ['Linear', 'original'],
-  ['Neural', 'trained'],
-  ['Planner', 'planned'],
+  ['Neural', 'neural'],
+  ['Physics', 'physics'],
+  ['Hybrid', 'hybrid'],
 ]) {
   const row = $('#scores').insertRow()
   const { classic, shuffle, seconds, presses } = results[key]
-  for (const entry of [label, classic, shuffle, seconds.toFixed(1) + ' s', presses.toFixed(1)])
+  for (const entry of [
+    label,
+    classic + '/12',
+    shuffle + '/36',
+    seconds.toFixed(1) + ' s',
+    presses.toFixed(1),
+  ])
     row.insertCell().textContent = entry
 }
 $('#training').onclick = () => {
@@ -368,15 +396,17 @@ $('#training').onclick = () => {
   clock(null)
 }
 $('#back').onclick = () => lab.close()
-function watch(only, search = false) {
+function watch(only, search = false, physical = false) {
   lab.close()
   reset(true)
   deep = search
+  physicsOnly = physical
   policyOnly = only
   toggleAgent()
 }
 $('#deep').onclick = () => watch(false, true)
 $('#plain').onclick = () => watch(true)
+$('#physics').onclick = () => watch(false, false, true)
 $('#planned').onclick = () => watch(false)
 agent.onclick = toggleAgent
 function toggleAgent() {
@@ -387,7 +417,7 @@ function toggleAgent() {
     clear()
     assisted = true
     agentStart = env.tick
-    bot = new Worker(new URL('./agent-worker.js?v=4', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=6', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       if (data.ms !== undefined) {
         thinking = data.ms / 1000
@@ -456,14 +486,22 @@ function angles() {
   for (const key of ['roll', 'pitch']) $('#' + key + 'Value').textContent = $('#' + key).value + '°'
 }
 family.onchange = () => {
-  $('#quantity').max = family.value === 'Pocket' ? 6 : 8
+  edit(
+    family.value === (env.layout?.name ?? 'Classic')
+      ? config
+      : family.value === 'Classic'
+        ? {}
+        : shuffle(Math.floor(Math.random() * 2 ** 32), family.value),
+  )
   angles()
   ;[...$('#profiles').children].forEach(
     (b, i) => (b.ariaPressed = String(i === family.selectedIndex)),
   )
 }
 $('#quantity').oninput = $('#force').oninput = $('#roll').oninput = $('#pitch').oninput = angles
+let upright = false
 $('#options').onclick = () => {
+  upright = false
   clear()
   family.value = env.layout?.name ?? 'Classic'
   family.onchange()
@@ -472,32 +510,42 @@ $('#options').onclick = () => {
   $('#roll').value = degrees(env.tilt)
   $('#pitch').value = degrees(env.pitch)
   angles()
+  $('#parts').open = false
   settings.showModal()
+  settings.scrollTop = 0
   clock(null)
 }
 $('#upright').onclick = () => {
+  upright = true
   $('#roll').value = $('#pitch').value = 0
   angles()
 }
 $('#apply').onclick = () => {
-  settings.close()
-  const changed = family.value !== (env.layout?.name ?? 'Classic')
-  if (changed) {
-    shuffled = family.value !== 'Classic'
-    config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32), family.value) : {}
-  }
+  const next = edited()
+  const changed =
+    next.layout !== config.layout || next.outlets !== config.outlets || next.pegs !== config.pegs
   for (const [key, id] of [
     ['tilt', 'roll'],
     ['pitch', 'pitch'],
   ]) {
     const v = Number($('#' + id).value)
-    config[key] = v === degrees(env[key]) && v !== 0 ? env[key] : v * radians
+    next[key] = v === degrees(env[key]) && !upright ? env[key] : v * radians
   }
-  config.count = Number($('#quantity').value)
-  config.gain =
+  next.count = Number($('#quantity').value)
+  next.gain =
     Number($('#force').value) === Math.round(env.gain * 100)
       ? env.gain
       : Number($('#force').value) / 100
+  try {
+    check(next, seed)
+  } catch (e) {
+    $('#problem').textContent = e.message
+    $('#problem').scrollIntoView({ block: 'center' })
+    return
+  }
+  config = next
+  shuffled = !!config.layout || !!config.pegs || !!config.outlets
+  settings.close()
   if (changed || env.won || config.count !== env.rings.length || config.gain !== env.gain) {
     reset(true)
     return
@@ -511,5 +559,16 @@ $('#apply').onclick = () => {
     hint()
   }
 }
-reset()
+function wide() {
+  settings.close()
+  seed = 10
+  config = shuffle(seed, 'Console')
+  shuffled = true
+  $('#repeat').checked = true
+  reset(true)
+}
+prepareEditor()
+$('#wide').onclick = wide
+if (new URL(location.href).searchParams.get('toy') === 'wide') wide()
+else reset()
 requestAnimationFrame(frame)

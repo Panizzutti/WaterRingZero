@@ -883,3 +883,185 @@ main:not(.shuffled) #classic,
 #stage:is([data-scene='duck'], [data-scene='space'], [data-scene='sushi']) .hud {
   width: max-content;
 }
+#stage.compact #seal {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+#stage.compact .hud {
+  top: 0;
+  justify-content: center;
+  gap: 2cqw;
+  left: 50%;
+  right: auto;
+  width: max-content;
+  transform: translateX(-50%);
+}
+#profiles {
+  grid-template-columns: repeat(6, 1fr);
+}
+#wide,
+#parts summary {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 6px;
+  font-weight: bold;
+  border-radius: 20px;
+  cursor: pointer;
+  background: #d7e5df;
+}
+#wide {
+  background: #145672;
+  color: white;
+}
+#preview {
+  width: 100%;
+  height: 118px;
+  margin: 10px auto 0;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#hardware {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+#hardware label {
+  font-size: 13px;
+}
+#hardware strong {
+  display: block;
+  text-align: left;
+  color: #c54021;
+}
+#settings #problem {
+  color: #a12709;
+}
+#settings .watch {
+  position: sticky;
+  bottom: -19px;
+  background: #fffef0;
+  padding-block: 10px;
+}
+#lab .watch button {
+  flex: 1;
+  padding: 12px 3px;
+}
+#lab #planned {
+  background: var(--ink);
+  color: white;
+}
+/* Backlighting along the acrylic window and a soft reflection of a light strip. */
+#tank::after {
+  background:
+    linear-gradient(117deg, transparent 11%, #f0fcff16 11.5%, #f0fcff05 20%, transparent 20.6%),
+    linear-gradient(117deg, transparent 21%, #ffffff0d 21.3%, transparent 23%),
+    radial-gradient(ellipse at 42% 26%, transparent 52%, #00345024 82%, #02223e66),
+    linear-gradient(160deg, #eaffff1c, transparent 38%);
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body {
+    padding-block: 5px;
+  }
+  main:has(#stage.compact),
+  main.variable:has(#stage.compact) {
+    width: min(94vw, 151svh);
+  }
+  main:has(#stage.compact) #toy {
+    position: relative;
+    padding: 0 4cqw 1cqw;
+    border-radius: 7cqw;
+  }
+  main:has(#stage.compact) header {
+    height: 7cqw;
+  }
+  main:has(#stage.compact) h1 {
+    font-size: 4cqw;
+  }
+  main:has(#stage.compact) .mark {
+    width: 5cqw;
+    height: 4cqw;
+  }
+  main:has(#stage.compact) nav button {
+    width: 4.8cqw;
+    height: 4.8cqw;
+    font-size: 2cqw;
+  }
+  #stage.compact {
+    width: 57cqw;
+    margin: auto;
+    height: calc(6cqw + var(--liquid) * 0.614) !important;
+  }
+  #stage.compact #seal {
+    padding: 0.75cqw;
+  }
+  #stage.compact .hud div,
+  #stage.compact .hud span {
+    font-size: 2cqw;
+    padding: 0.1cqw 0.65cqw;
+  }
+  #stage.compact .hud div svg {
+    width: 2.6cqw;
+    height: 2.6cqw;
+  }
+  #stage.compact #finish {
+    padding: 9px;
+    font-size: 2.8cqw;
+  }
+  #stage.compact #elapsed {
+    font-size: 5cqw;
+  }
+  #stage.compact #again {
+    margin: 6px auto 0;
+    padding: 5px 17px;
+    font-size: 14px;
+  }
+  #stage.compact + .controls {
+    padding: 0.65cqw 0 0;
+    justify-content: center;
+  }
+  #stage.compact + .controls .pump {
+    position: absolute;
+    left: 2cqw;
+    top: 50%;
+    transform: translateY(-50%) scale(0.71);
+    transform-origin: 0 50%;
+  }
+  #stage.compact + .controls .pump:last-child {
+    left: auto;
+    right: 2cqw;
+    transform-origin: 100% 50%;
+  }
+  #stage.compact + .controls .power {
+    display: none;
+  }
+  #stage.compact + .controls .middle {
+    display: flex;
+    width: 62cqw;
+    gap: 2cqw;
+  }
+  #stage.compact + .controls #options,
+  #stage.compact + .controls #mode {
+    width: 50%;
+    font-size: max(12px, 2.1cqw);
+    padding: 0.4cqw;
+    margin: 0;
+  }
+  #stage.compact + .controls #mode button {
+    padding: 0.7cqw;
+  }
+  main:has(#stage.compact) footer {
+    margin: 3cqw auto 0;
+    width: 85%;
+    font-size: max(13px, 2.5cqw);
+  }
+  main:has(#stage.compact) footer button {
+    padding: 1cqw 2cqw;
+  }
+  main:has(#stage.compact) .more > * {
+    font-size: max(12px, 2.15cqw);
+    padding: 1cqw;
+  }
+}

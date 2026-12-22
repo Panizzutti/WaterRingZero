@@ -29,10 +29,10 @@ export function encode(frame, flip = false) {
   }
   return values
 }
-export function predictMove(model, frame, variable) {
+export function predictMove(model, frame, variable, project = encode) {
   const outputs = [0, 0, 0, 0, 0]
   for (const mirror of [false, true]) {
-    let x = encode(frame, mirror)
+    let x = project(frame, mirror)
     for (const { weight, bias } of model) {
       x = bias.map((b, k) => {
         const row = weight[k]
@@ -46,10 +46,9 @@ export function predictMove(model, frame, variable) {
   const scores = outputs.slice(0, variable ? 5 : 3)
   return { scores, action: scores.indexOf(Math.max(...scores)) }
 }
-export function loadValues(weights) {
-  let start = 0,
-    inputs = 47
-  const layers = [192, 192, 5].map((size) => {
+export function loadValues(weights, inputs = 47, hidden = 192) {
+  let start = 0
+  const layers = [hidden, hidden, 5].map((size) => {
     const weight = Array.from({ length: size }, () => weights.subarray(start, (start += inputs)))
     const bias = Array.from(weights.subarray(start, (start += size)))
     inputs = size

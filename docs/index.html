@@ -7,7 +7,7 @@
 <meta name="description" content="Play a pocket water ring toss game with two pumps and six rings, or watch a trained policy play.">
 <title>WaterRingZero · Water Ring Toss</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -76,34 +76,39 @@
 <p id="spec"></p>
 <label>Chamber shape<select id="family"><option>Classic</option></select></label>
 <div id="profiles"></div>
-<label>Rings <output id="quantityValue"></output><input type="range" min="2" max="8" value="6" id="quantity"></label>
+<button id="wide">Try a wide tank with side jets</button>
+<details id="parts"><summary>Position jets &amp; pegs</summary>
+<svg id="preview" viewBox="0 0 160 134" aria-label="Tank cross section with jet directions and peg heights"></svg>
+<p>Outlets are measured from each corner along the floor or up the wall. 0° points up and 90° points across.</p>
+<div id="hardware"></div></details>
+<label>Rings <output id="quantityValue"></output><input type="range" min="2" max="12" value="6" id="quantity"></label>
 <label>Jet strength <output id="forceValue"></output><input type="range" min="70" max="135" value="100" id="force"></label>
-<label>Left / right <output id="rollValue"></output><input type="range" min="-35" max="35" value="0" id="roll"></label>
-<label>Back / front <output id="pitchValue"></output><input type="range" min="-35" max="35" value="0" id="pitch"></label>
+<label>Left / right <output id="rollValue"></output><input type="range" min="-90" max="90" value="0" id="roll"></label>
+<label>Back / front <output id="pitchValue"></output><input type="range" min="-90" max="90" value="0" id="pitch"></label>
+<label class="toggle"><input id="currents" type="checkbox">Show water currents</label>
 <label class="toggle"><input id="repeat" type="checkbox">Keep this toy on restart</label>
-<p>Changing shape, rings or jets starts a new round.</p>
+<p id="problem" role="alert"></p>
 <div class="watch"><button id="upright">Set upright</button><button id="apply">Apply</button></div>
 </dialog>
 <dialog id="lab" aria-labelledby="lab-title">
 <button id="back" aria-label="Close training details"><svg><path d="m6 6 12 12M6 18 18 6"/></svg></button>
 <h2 id="lab-title">How it learns</h2>
-<p><b>15,360 training rounds</b> in simulation. The first 9,216 trained two linear policies, one per power mode. Another 6,144 trained neural networks on changing tanks, jets, ring counts and tilt.</p>
-<p>The reinforcement learning algorithm tested 16 variations at a time. The best four guided the next generation. Faster finishes earned more points. Each press cost points.</p>
-<h3>256 test rounds</h3>
+<p><b>2,048 simulated games</b> produced 18,426 decisions. At each one we simulated waiting and four strokes for 1.4 seconds each. A neural network learned to predict the scores of those moves.</p>
+<p><b>2,304 more trials</b> used reinforcement learning to adjust how the neural player chooses strokes. It earned more for finishing early and paid a cost per press. The tests below include side and floor jets, uneven pegs and tilted tanks.</p>
+<div class="watch"><button id="plain">Neural</button><button id="physics">Physics</button><button id="planned">Hybrid</button></div>
+<p class="fine"><b>Neural</b> sees two front views of simulated ring positions plus tank measurements. <b>Physics</b> tries strokes in 3D up to 1.7 seconds ahead. <b>Hybrid</b> combines both.</p>
+<button id="deep">Try deep search</button>
+<p class="fine">Deep search compares longer sequences before the clock starts. If it finds no solution, the live planner takes over.</p>
+<h3>48 test rounds</h3>
 <table>
 <thead><tr><th>Agent</th><th>Classic</th><th>Shuffle</th><th>Time</th><th>Presses</th></tr></thead>
 <tbody id="scores"></tbody>
 </table>
-<p class="fine">Wins out of 128 per column. Each agent faced the same 64 unseen seeds in both power modes. Mean time and presses cover all 256 simulations, including 45-second timeouts.</p>
-<p><b>Neural policy</b> uses front-view ring positions, motion, geometry and tilt. It can wait or fire one pump every 0.2 seconds.</p>
-<p><b>Planner</b> adds the simulator’s 3D state to preview strokes up to 1.7 seconds ahead. It’s the default agent.</p>
-<div class="watch"><button id="plain">Watch policy only</button><button id="planned">Watch with planning</button></div>
-<button id="deep">Try deep search</button>
-<p class="fine">Deep search compares longer sequences before the clock starts. If it finds no solution, the live planner takes over.</p>
+<p class="fine">Wins in 12 Classic and 36 shuffled games, using the same toys and both power modes. Average time and presses include 45-second timeouts. All tests are in simulation.</p>
 <p><a href="camera.html?v=4">Test a real toy with the camera ↗</a> A separate detector learned from 14,400 synthetic images. Review the markers before asking for a move.</p>
-<a href="https://github.com/Panizzutti/WaterRingZero#training-and-results" target="_blank" rel="noopener">Cross-entropy training method and results ↗</a>
+<a href="https://github.com/Panizzutti/WaterRingZero#training-and-results" target="_blank" rel="noopener">Training and results ↗</a>
 </dialog>
 <script>document.querySelectorAll('svg:not([viewBox])').forEach(el=>el.setAttribute('viewBox','0 0 24 24'))</script>
-<script type="importmap">{"imports":{"./physics.js":"./physics.js?v=5","./render.js":"./render.js?v=4"}}</script>
-<script type="module" src="game.js?v=5"></script>
+<script type="importmap">{"imports":{"./physics.js":"./physics.js?v=6","./render.js":"./render.js?v=6"}}</script>
+<script type="module" src="game.js?v=6"></script>
 </body></html>

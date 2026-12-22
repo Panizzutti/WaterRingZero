@@ -1,0 +1,75 @@
+import readout from '../docs/readout.js'
+// Feed a calibrated front projection into exactly the policy used on the site.
+// The only frame data are ring centres, timestamp, inclination and a stop flag.
+// Coordinates use the entire rectified 160 x 134 reference field with
+// bottom-left origin, including unused space above a shallow tank.
+import { readFileSync } from 'node:fs'
+import { neuralPlayer } from '../docs/planner.js'
+import { loadStrategy } from '../docs/strategy.js'
+import { chamber } from '../docs/layout.js'
+import { H, W } from '../docs/physics.js'
+
+const weights = readFileSync(new URL('../docs/strategy.bin', import.meta.url))
+const model = loadStrategy(new Float32Array(weights.buffer, weights.byteOffset, weights.length / 4))
+const range = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi
+export function tracked(profile, mode = 'fixed') {
+  if (!['fixed', 'variable'].includes(mode)) throw Error('Use fixed or variable')
+  const { pegs, outlets, scale, points } = profile
+  const layout = points ? chamber(points) : null
+  const h = layout?.height ?? H
+  if (
+    !range(scale, 0.5, 1) ||
+    pegs?.length !== 2 ||
+    outlets?.length !== 2 ||
+    !pegs.every((p) => range(p.x, 0, W) && range(p.base, 0, h) && range(p.tip, p.base, h)) ||
+    !outlets.every(
+      (q) =>
+        range(q.x, 0, W) && range(q.y, 0, h) && range(q.angle, -10, 90) && range(q.width, 1, 30),
+    ) ||
+    pegs[0].x >= pegs[1].x ||
+    outlets[0].x >= outlets[1].x
+  )
+    throw Error('Invalid toy calibration')
+  const geometry = {
+    layout,
+    pegs,
+    outlets,
+    scale,
+    posts: pegs.map((p) => p.x),
+    jets: outlets[0].x,
+    rightJets: W - outlets[1].x,
+    tip: (pegs[0].tip + pegs[1].tip) / 2,
+    base: (pegs[0].base + pegs[1].base) / 2,
+  }
+  const choose = neuralPlayer(mode === 'variable', model, readout)
+  let last = -Infinity,
+    expected,
+    done = false
+  return (frame) => {
+    const stop = (reason) => ({ left: 0, right: 0, reason })
+    if (frame?.complete === true) done = true
+    if (done) return stop('complete')
+    const { t, rings, tilt = 0, pitch = 0 } = frame ?? {}
+    if (!range(t, 0, Number.MAX_SAFE_INTEGER) || t - last < 400)
+      return stop('early or out of order')
+    if (![tilt, pitch].every((v) => range(v, -Math.PI / 2, Math.PI / 2)))
+      return stop('invalid inclination')
+    if (
+      !Array.isArray(rings) ||
+      !range(rings.length, 1, 12) ||
+      rings.length !== (expected ?? rings.length) ||
+      !rings.every(
+        (p) =>
+          Array.isArray(p) &&
+          range(p[0], 0, W) &&
+          range(p[1], 0, h) &&
+          (!layout || layout.walls.every((w) => w.nx * p[0] + w.ny * p[1] >= w.offset)),
+      )
+    )
+      return stop('invalid tracks')
+    expected = rings.length
+    last = t
+    const a = choose({ ...geometry, tilt, pitch, rings: rings.map(([x, y]) => ({ x, y })) })
+    return { t, left: a?.side === 0 ? a.power : 0, right: a?.side === 1 ? a.power : 0 }
+  }
+}

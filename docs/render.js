@@ -1,4 +1,4 @@
-import { W, H, T, PEG, R, flow } from './physics.js'
+import { W, H, flow } from './physics.js'
 // Small software depth buffer. Sweep a sphere along each torus and post,
 // then shade the visible surface. Works without a GPU or WebGL.
 const S = 5,
@@ -46,18 +46,21 @@ function sphere(x, y, z, r, id) {
 }
 function hardware(env) {
   depth.fill(-999)
-  for (const x of env.posts) {
-    for (let y = env.base; y <= env.tip; y += 0.17) sphere(x, y, 0, PEG, 8)
+  const { PEG } = env.body,
+    k = env.scale
+  for (const { x, base, tip } of env.pegs) {
+    for (let y = base; y <= tip; y += 0.17) sphere(x, y, 0, PEG, 8)
     // A circular shelf with a contrasting band along the lower edge.
     for (let i = -48; i <= 48; i++) {
       const z = Math.sqrt(96 - (i / 5) ** 2)
-      sphere(x + i / 5, env.base - 1, z, 1.9, 9)
-      sphere(x + i / 5, env.base + 0.5, z, 1.9, 8)
+      sphere(x + (i / 5) * k, base - k, z * k, 1.9 * k, 9)
+      sphere(x + (i / 5) * k, base + 0.5 * k, z * k, 1.9 * k, 8)
     }
   }
   return [depth.slice(), material.slice()]
 }
 function solid(env, base) {
+  const { R, T } = env.body
   depth.set(base[0])
   material.set(base[1])
   env.rings.forEach((r, id) => {
@@ -85,8 +88,13 @@ function solid(env, base) {
     const nz = 1 / Math.sqrt(1 + dx * dx + dy * dy)
     const light = Math.max(0, (0.58 - 0.4 * dx - 0.71 * dy) * nz)
     const spec = Math.max(0, (0.9 - 0.236 * dx - 0.366 * dy) * nz) ** 26
-    const br = 0.46 + 0.64 * light + z * 0.0008
-    const glint = 200 * spec + 32 * (1 - nz) + 10 * light
+    // Soft contact darkening, reflected strip light and shallow surface ripples.
+    const occlusion = Number(depth[i - width * 6] > z + 6) + Number(depth[i - 6] > z + 6)
+    const phase = (i % width) * 0.021 + ((i / width) | 0) * 0.038 + env.tick * 0.008
+    const caustic = Math.max(0, Math.cos(phase + Math.sin(phase * 1.6))) ** 10
+    const br = 0.42 + 0.67 * light + z * 0.0008 - occlusion * 0.065 + caustic * 0.095
+    const rim = Math.max(0, (0.58 + 0.79 * dx - 0.2 * dy) * nz) ** 20
+    const glint = 200 * spec + 78 * rim + 32 * (1 - nz) + 10 * light
     const rgb = palette[material[i]]
     data[k] = rgb[0] * br + glint
     data[k + 1] = rgb[1] * br + glint + 10
@@ -124,9 +132,93 @@ export function renderer(canvas, objectCanvas) {
     water.fillStyle = '#ffffffed'
     water.fill()
   }
-  return (env, dt) => {
+  const spray = []
+  function nozzle(env, i, dt) {
+    const q = env.outlets?.[i] ?? { x: i ? W - env.rightJets : env.jets, y: 0, angle: 0 }
+    const p = env.pumps[i],
+      power = p.speed / 580
+    const a = ((i ? -1 : 1) * q.angle * Math.PI) / 180
+    const k = env.scale
+    water.save()
+    water.translate(q.x, H - q.y)
+    water.rotate(a)
+    water.scale(k, k)
+    if (power > 0.02) {
+      const g = water.createLinearGradient(0, 0, 0, -54)
+      g.addColorStop(0, 'rgba(161,250,255,' + Math.min(0.48, power * 0.42) + ')')
+      g.addColorStop(1, '#93eaff00')
+      water.fillStyle = g
+      water.beginPath()
+      water.moveTo(-3, 0)
+      water.lineTo(-14, -54)
+      water.lineTo(14, -54)
+      water.lineTo(3, 0)
+      water.fill()
+      for (let j = dt * power * 155; j > 0 && spray.length < 150; j--) {
+        if (j < 1 && Math.random() > j) break
+        const d = (Math.random() - 0.5) * 6 * k
+        spray.push({
+          x: q.x + 6 * k * Math.sin(a) + d * Math.cos(a),
+          y: q.y + 6 * k * Math.cos(a) - d * Math.sin(a),
+          life: 0.36 + Math.random() * 0.38,
+          r: 0.25 + 0.58 * Math.random(),
+        })
+      }
+    }
+    const alloy = water.createLinearGradient(-8, 0, 8, 0)
+    for (const [t, col] of [
+      [0, '#0e4761'],
+      [0.17, '#7dbace'],
+      [0.32, '#ecffff'],
+      [0.66, '#65b1c6'],
+      [1, '#092d46'],
+    ])
+      alloy.addColorStop(t, col)
+    water.fillStyle = alloy
+    water.beginPath()
+    water.roundRect(-8, -4, 16, 11, 2)
+    water.fill()
+    for (const [radius, color] of [
+      [7, '#c8f7ff'],
+      [5.6, '#245876'],
+      [4.2, '#062b47'],
+    ]) {
+      water.fillStyle = color
+      water.beginPath()
+      water.ellipse(0, -4, radius, radius * 0.32, 0, 0, 2 * Math.PI)
+      water.fill()
+    }
+    water.restore()
+  }
+  function showFlow(env) {
+    water.beginPath()
+    for (let y = 5; y < (env.layout?.height ?? H); y += 8) {
+      for (let x = 5; x < W; x += 8) {
+        const { u, v } = flow(env, x, y)
+        const speed = Math.hypot(u, v)
+        if (speed < 7) continue
+        const l = Math.min(6, 1 + speed / 38)
+        const a = u / speed,
+          b = -v / speed,
+          X = x + l * a,
+          Y = H - y + l * b
+        water.moveTo(x, H - y)
+        water.lineTo(X, Y)
+        water.lineTo(X - 1.2 * a - 0.7 * b, Y - 1.2 * b + 0.7 * a)
+        water.moveTo(X, Y)
+        water.lineTo(X - 1.2 * a + 0.7 * b, Y - 1.2 * b - 0.7 * a)
+      }
+    }
+    water.lineWidth = 0.4
+    water.strokeStyle = '#c1ffffba'
+    water.stroke()
+  }
+  return (env, dt, currents = false) => {
     if (env !== previous || last !== env.tick) {
-      if (env !== previous) base = hardware(env)
+      if (env !== previous) {
+        base = hardware(env)
+        spray.length = 0
+      }
       solid(env, base)
       last = env.tick
       previous = env
@@ -155,40 +247,28 @@ export function renderer(canvas, objectCanvas) {
         water.fillRect(p.x, H - p.y, 2 * p.r, 2 * p.r)
       }
     }
-    for (let i = 0; i < 2; i++) {
-      const x = i ? W - env.rightJets : env.jets
-      const power = env.pumps[i].speed / 580
-      if (power > 0.02) {
-        const end = x + 85 * env.slopes[i]
-        const g = water.createLinearGradient(x, H, end, H - 85)
-        g.addColorStop(0, 'rgba(136,255,255,' + Math.min(0.5, power * 0.46) + ')')
-        g.addColorStop(1, '#93eaff00')
-        water.fillStyle = g
-        water.beginPath()
-        water.moveTo(x - 3, H)
-        water.lineTo(end - 18, H - 85)
-        water.lineTo(end + 18, H - 85)
-        water.lineTo(x + 3, H)
-        water.fill()
-        for (let j = 1; j <= power * 25; j++) {
-          const a = (env.tick * 0.018 + j * 0.237) % 1
-          bubble(
-            x + env.slopes[i] * 78 * a + (2 + 8 * a) * Math.sin(j * 137 + a * 8),
-            H - 78 * a,
-            0.29 + (j % 5) * 0.11,
-          )
-        }
-      }
-      water.fillStyle = '#0a4369'
+    if (currents) showFlow(env)
+    for (let i = 0; i < 2; i++) nozzle(env, i, dt)
+    for (let j = spray.length - 1; j >= 0; j--) {
+      const p = spray[j],
+        f = flow(env, p.x, p.y)
+      p.x += dt * (f.u - 12 * Math.sin(env.tilt))
+      p.y += dt * (f.v + 12 * Math.cos(env.tilt))
+      p.life -= dt
+      if (p.life <= 0) spray.splice(j, 1)
+      else bubble(p.x, H - p.y, p.r * Math.min(1, p.life * 6))
+    }
+    if (env.layout) {
       water.beginPath()
-      water.roundRect(x - 7, H - 3, 14, 6, 2)
-      water.fill()
-      water.fillStyle = '#8cdde9'
-      water.fillRect(x - 6, H - 3, 12, 0.65)
-      for (let j = -4; j <= 4; j += 2) {
-        water.fillStyle = '#3f869d'
-        water.fillRect(x + j - 0.4, H - 2, 0.8, 2)
-      }
+      for (const [x, y] of env.layout.points) water.lineTo(x, H - y)
+      water.closePath()
+      const light = water.createLinearGradient(0, H - env.layout.height, W, H)
+      light.addColorStop(0, '#ffffffaa')
+      light.addColorStop(0.4, '#8bddee44')
+      light.addColorStop(1, '#053259aa')
+      water.lineWidth = 3.1
+      water.strokeStyle = light
+      water.stroke()
     }
   }
 }

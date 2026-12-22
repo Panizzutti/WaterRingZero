@@ -1,6 +1,6 @@
 # WaterRingZero
 
-[**Play in your browser**](https://panizzutti.github.io/WaterRingZero/) · [Test a real toy](#camera-test) · [Physics](#physics) · [Training and results](#training-and-results) · [Robot interface](#robot-interface)
+[**Play in your browser**](https://panizzutti.github.io/WaterRingZero/) · [Wide side-jet demo](https://panizzutti.github.io/WaterRingZero/?v=6&toy=wide) · [Test a real toy](#camera-test) · [Physics](#physics) · [Training and results](#training-and-results) · [Robot interface](#robot-interface)
 
 Classic has two pumps, six rings and two pegs. Land every ring on either peg or split them between the two. The rings have to stay threaded together for half a second. A strong jet can knock a ring back off.
 
@@ -11,9 +11,11 @@ Classic has two pumps, six rings and two pegs. Land every ring on either peg or 
 | Variable power | Tap higher for more power or lower for less. The jet fires on contact. | Press a pump for medium power, add ↑ for full or ↓ for gentle |
 | Restart | Circular arrow | R |
 
-Tap the **palette** for [Duck & cover](https://panizzutti.github.io/WaterRingZero/?v=5&scene=duck), [Purrbit](https://panizzutti.github.io/WaterRingZero/?v=5&scene=space), [Sushi on the run](https://panizzutti.github.io/WaterRingZero/?v=5&scene=sushi) or the original reef. Random backgrounds rotate independently of tank shape. A personal photo stays local and lasts for the page session.
+Tap the **palette** for [Duck & cover](https://panizzutti.github.io/WaterRingZero/?v=6&scene=duck), [Purrbit](https://panizzutti.github.io/WaterRingZero/?v=6&scene=space), [Sushi on the run](https://panizzutti.github.io/WaterRingZero/?v=6&scene=sushi) or the original reef. Random backgrounds rotate independently of tank shape. A personal photo stays local and lasts for the page session.
 
-**Tank & tilt** lets you set 2–8 rings (up to 6 in Pocket), change pump strength from 70% to 135% and hold the toy at up to 35° on either axis. **Keep this toy on restart** preserves the configuration while resetting the rings. Changing the background leaves the current game intact. Custom physics settings are excluded from Classic best times.
+**Tank & tilt** lets you set 2–12 rings where they fit, change pump strength from 70% to 135% and hold the toy at up to 90° on either axis. **Keep this toy on restart** preserves the configuration while resetting the rings. Changing the background leaves the current game intact. Custom physics settings are excluded from Classic best times.
+
+Expand **Position jets & pegs** to place each outlet on the floor or side wall, set its position and direction, and adjust both peg locations, shelves and tips. Angles start at vertical and rotate toward the other pump. Turn on **Show water currents** to see samples of the velocity field driving the rings. Rotate a phone sideways on a shallow tank to put the buttons beside the glass.
 
 **Shuffle** generates a new tank with sloping walls, two independently positioned jets and a different peg layout. By default, each shuffled restart rolls another layout until you tap **Classic**. The original toy is the default.
 
@@ -34,6 +36,7 @@ npm test
 npm ci
 npm run test:browser
 node tests/tank.js
+node tests/wide.js
 node tests/scenes.js
 node tests/camera.js
 ```
@@ -50,7 +53,7 @@ The reference model represents an upright toy with two bottom jets. [TOMY's bell
 | Ring outer diameter / tube diameter | 21.6 / 4.4 mm |
 | Peg spacing / base height / tip height | 54 / 41 / 77 mm |
 | Net downward acceleration after buoyancy | 520 mm/s² |
-| Solver | 180 fixed ticks per second, up to two contact substeps per tick |
+| Solver | 180 fixed ticks per second, up to three contact substeps per tick |
 | Minimum time between strokes per pump | 200 ms |
 
 [The shared solver](docs/physics.js) evolves each ring's 3D centre, velocity, plane normal and angular velocity. A pump delivers a short pulse to a time-varying combination of two precomputed stream functions. Depth modifies the local flow. Linear and quadratic drag at four rim points produce forces and torques. Gravity acts vertically by default. Set `tilt` in radians when creating an environment to rotate it in the front plane.
@@ -59,42 +62,55 @@ The tank walls use analytic ring extents. Contacts with the post, shelf and othe
 
 This is a reduced-order water model. It omits fluid feedback from moving rings, resolved turbulence, air-pocket motion and detailed valve hydraulics. Angular damping, settling torque, a rim speed limit and finite contact iterations are approximations. The model can have small contact penetrations. The real-time clock is tested across refresh rates. Absolute timing and transfer to hardware are still unverified.
 
-[Shuffled tanks](docs/layout.js) use the same convex polygon for the glass outline, wall contacts and flow deflection. Eight families vary the width, height, cuts and curvature independently of the two buttons. Physical references include [rectangular](https://onlinepartysupplies.com.au/products/assorted-design-dinosaur-handheld-water-ring-game), [rounded](https://alnasser.eg/collections/accessories-toys/products/dinosaur-water-ring-toss-game-1004318558) and [gamepad-style](https://www.kapruka.com/buyonline/dino-water-game-controller-dou/kid/ef_pc_kids0v4625p00041) toys. The generated polygons are experimental variations. Retail case outlines do not establish internal hydraulic geometry.
+[Shuffled tanks](docs/layout.js) use the same convex polygon for the glass outline, wall contacts and flow deflection. Ten families vary the width, height, cuts and curvature independently of the two buttons. Physical references include [rectangular](https://onlinepartysupplies.com.au/products/assorted-design-dinosaur-handheld-water-ring-game), [rounded](https://alnasser.eg/collections/accessories-toys/products/dinosaur-water-ring-toss-game-1004318558) and [gamepad-style](https://www.kapruka.com/buyonline/dino-water-game-controller-dou/kid/ef_pc_kids0v4625p00041) toys. The generated polygons are experimental variations. Retail case outlines do not establish internal hydraulic geometry.
 
-Shuffle varies 4–8 rings, peg spacing and base height, position and direction of each jet, gain, pump imbalance and two-axis inclination. The gravitational direction and settling torque change with inclination. The solver assumes static tilt between adjustments and omits the inertia of shaking the toy. For a reproducible state, call `create(ringSeed, shuffle(layoutSeed))`. The result is structured-cloneable. Supply `chamber(points)` in the layout field for custom counterclockwise convex boundaries in the 160 × 134 mm frame. Keep the floor at y = 0 and fit both nozzles, the two pegs and rings inside. The model still assumes a common ring size, uniform depth, shared peg heights and two bottom-fed jets.
+The shallow Console and Arcade chambers explore wide formats such as [Legami Space, 15.2 × 7 cm](https://www.legami.com/it-it/mini-gioco-ad-acqua-space-VMWG0002.html) and [KidiQ, 16 × 6 cm](https://kidiq.eu/catalogue/sand-and-water-toys/water-ring-toss-game-space-dinosaur/). These measurements describe the cases. The channel positions, angles and flow rates in the model are estimates. The game has no calibration against a specific retail unit.
+
+Shuffle varies 3–12 rings, size, individual peg bases and tips, positions and directions of both jets, gain, pump imbalance and two-axis inclination. The gravitational direction and settling torque change with inclination. The solver assumes static tilt between adjustments and omits the inertia of shaking the toy. All rings in a round share the same dimensions. The two upright posts, uniform depth, and convex outline remain constraints. High tilts and some jet layouts can make the game impossible to finish.
+
+For reproducible trials call `create(ringSeed, shuffle(layoutSeed))`. The [wide demo](https://panizzutti.github.io/WaterRingZero/?v=6&toy=wide) uses `create(10, shuffle(10, 'Console'))`. It is a selected example outside the benchmark. For a custom chamber, supply `chamber(points)` in the layout field with counterclockwise convex boundaries in the 160 × 134 mm frame. Keep the floor at y = 0. Use `outlet(layout, sideIndex, onWall, fraction, angleDegrees, widthMM)` to intersect each jet with the outline. The [flow model](docs/hydraulics.js) takes the curl of a stream function in the nozzle frame on a 2 mm grid and blends two circulation patterns with pressure. Rings sample this field at four points and bubbles follow it. The renderer uses depth-tested surfaces, contact shading and lens reflections. It remains a visual approximation.
 
 ## Agent comparison
 
-**Watch agent** uses the trained weights and a [planner](docs/planner.js). The policy proposes a stroke and the planner simulates the consequences of waiting or pressing. It scores positions after 0.7 and 1.7 seconds, evaluates follow-up presses for the three most promising starts and reconsiders at the next observation. A stalled ring can trigger a two-stroke recovery. Normal decisions are 400 ms apart, recovery strokes 250 ms apart. A wall-clock check enforces at least 200 ms between any two agent presses.
+**Watch agent** runs the hybrid by default. **How it learns** lets you replay the same initial conditions with each player.
 
-**How it learns → Watch policy only** plays directly from the front-view positions. Every 200 ms it chooses to wait or press one button. This is the model used by the robot adapter. The planner also sees the simulated velocities, orientations, depths and pump state. A robot would need to estimate these and calibrate the physics to use it.
+- **Neural** uses two projected sets of ring centres and measured geometry. It sees neither depth nor contact flags. It considers waiting or one full stroke on either pump. Variable adds a 70% stroke per pump.
+- **Physics** copies the simulation, tests waiting and strokes and scores the outcomes after 0.7 and 1.7 seconds. It also examines follow-up strokes. It has access to 3D velocities, orientations, depth and pump state.
+- **Hybrid** adds the network’s predicted action values to those physical predictions. Both planners sample extra powers on stalled rounds. They can try a pair of strokes to free a stuck ring.
+- **Deep search** pauses before play. It keeps four promising sequences, tests up to 24 choices at 400 ms intervals and charges 140 ms per stroke. It falls back to the hybrid when it cannot find a complete solution.
+
+Normal decisions are 400 ms apart and recovery strokes 250 ms apart. A wall-clock check enforces at least 200 ms between any two agent presses. The game runs planning in a worker while the main thread continues at 180 physics ticks per second. A slow device can miss a planned deadline.
 
 ## Training and results
 
-The first stage trained two linear controllers on [9,216 simulated episodes](https://github.com/Panizzutti/WaterRingZero/tree/f8406e4/rl/results). The [current policies](docs/policy.js) add a residual neural network with 19 inputs and eight tanh units per mirrored view. The inputs describe ring positions, changes in aggregate height, peg and nozzle geometry, inclination and previous strokes. Each network predicts a press probability, and Variable adds a power output. Both restrict decisions to a single stroke.
+The [simulation teacher](rl/teacher-wide.js) ran 2,048 trajectories with up to nine decisions each. It varied the ten hull families, both pumps, ring and peg geometry, tilt, drag, net gravity, position noise and observation latency. Some training rounds reach about ±46° roll and ±34° pitch. The editor allows more extreme conditions than the training distribution.
 
-Starting with the [linear weights](rl/linear/), each power mode ran 16 generations × 16 variants × 12 episodes. That adds **6,144 neural training episodes**, bringing the two stages to **15,360**. Within each generation each variant sees four shared seeds and eight of its own. The cross-entropy method uses the best four variants to update the mean and spread of the next generation. The reward charges the fraction of unthreaded rings integrated over time and 0.06 per press. A win earns 10 points plus 0.5 per second left out of 24.
+At each of 18,426 decision points the teacher evaluated five actions over 1.4 seconds, for **92,130 simulated alternatives**. The target rewards threading, height, alignment and finishing, with a stroke cost. Mirroring the views yielded 36,852 examples. The [network](docs/strategy.js) is a 113 → 256 → 256 → 5 ReLU model with 96,261 parameters. It combines ring densities, changes between frames, stack and jet proximity, individual peg and outlet measurements, hull cross sections and tilt. [PyTorch training](rl/distill-wide.py) uses AdamW and smooth L1 loss over 36 epochs. This stage is supervised distillation of simulated returns.
 
-Training varies pump strength, imbalance, drag, gravity, inclination, jet and peg positions, tracking noise and latency. Half the episodes use shaped tanks. A separate set of 32 validation seeds per mode selected generation 14 for Fixed and 1 for Variable. All counts exclude validation and testing. [Run logs and individual test results](rl/results/) are included.
+A [reinforcement learning stage](rl/refine.js) then optimized 13 shared adjustments to the neural player's action scores using the cross-entropy method. The readout sees projected movement, stack and jet proximity and stroke history. The fixed network stays frozen. Each of 12 generations evaluated 16 candidates on 12 rollouts apiece, giving 2,304 episode evaluations. Candidates share eight starting conditions per generation. Rewards charge time spent with loose rings and each stroke, with a bonus for finishing. [Generation 2](rl/results/readout.json) earned the highest return on 32 validation starts. The hybrid uses the original network scores to guide physical planning.
 
-| Controller | Classic wins | Shuffle wins | Mean time | Mean presses |
-| --- | ---: | ---: | ---: | ---: |
-| Linear | 114/128 | 22/128 | 29.60 s | 83.42 |
-| Neural | 112/128 | 32/128 | 29.22 s | 71.36 |
-| Neural with planning | 126/128 | 77/128 | 17.27 s | 23.49 |
+On the same test set, the network before refinement finished 15/48 games and averaged 45.58 strokes and 34.43 seconds. After refinement it won 18/48, including two side-fed trials. This second comparison reuses the benchmark. A larger independent test would be needed to confirm the improvement.
 
-Each controller faced seeds 320001–320064 in Classic and Shuffle, in both modes. Shuffle multiplies the ring seed by 7919 to generate the layout. Times are simulated seconds, excluding computation. Both means cover all 256 trials, including timeouts at 45 seconds. The neural policy gained ten Shuffle wins and lost two Classic wins. The planner still times out often on the wider distribution of shapes and inclinations. Solvability is not guaranteed.
+The [test log](rl/results/general.json) contains 24 held-out starts, each in both power modes for every player. Each column covers six starts played twice. The 18 shuffled starts cover all ten hull families. Time and stroke means include 45-second timeouts. Time measures simulation, excluding computation.
 
-**Deep search** pauses before play. It keeps four promising sequences, tests up to 24 choices at 400 ms intervals, and adds a 140 ms cost per press. When it cannot find a solution the live planner takes over. The [search alone](rl/results/search.json) found 31/32 solutions in Classic and 11/32 in Shuffle. Solved runs averaged 5.11 and 7.11 game seconds respectively. Mean planning time across all attempts was another 1.45 and 2.91 seconds on the development VM under load. These are exact-model simulations and will vary with device speed.
+| Player | Classic | Two floor jets | Mixed | Two side jets | Mean time | Mean strokes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Neural with RL | 12/12 | 3/12 | 1/12 | 2/12 | 34.53 s | 40.69 |
+| Physics | 12/12 | 6/12 | 8/12 | 6/12 | 21.48 s | 28.06 |
+| Hybrid | 12/12 | 9/12 | 8/12 | 6/12 | 20.39 s | 21.88 |
 
-To reproduce the neural stage and benchmarks use Node.js 24. Training replaces the corresponding weights and validation logs. The report builds the website table.
+This small paired test measures simulated play. Six distinct side-fed starts are insufficient to establish broad generalization. There is no human comparison or real robot win rate. [Earlier experiments](https://github.com/Panizzutti/WaterRingZero/tree/bf99805) trained linear and small residual controllers on 15,360 episodes with floor jets. Their results describe that revision.
+
+To retrain, use Node.js 24 and install the Python dependencies as shown below. The following commands overwrite the generated models and results. Run the four data splits concurrently or one at a time.
 
 ```sh
-npm run train -- fixed
-npm run train -- variable
-node rl/compare.js
-node rl/report.js
-node rl/search.js
+for i in 0 1 2 3; do node rl/teacher-wide.js "$i" & done
+wait
+.local/vision/bin/python rl/distill-wide.py
+node rl/refine.js
+for i in 0 1 2 3; do node rl/benchmark.js "$i" & done
+wait
+node rl/benchmark.js
 ```
 
 ## Camera test
@@ -121,7 +137,15 @@ node rl/check-values.js
 
 ## Robot interface
 
-[Replay a synthetic stream of detections](robot/example.jsonl) through the same controller.
+Replay a [calibrated side-fed toy](robot/console.json) with [synthetic observations](robot/console.jsonl) through the web neural player.
+
+```sh
+node robot/replay.js fixed robot/console.json < robot/console.jsonl
+```
+
+The [tracked adapter](robot/tracked.js) takes a measured outline, ring scale, two outlets and two pegs once. Rectify the camera to the 160 × 134 reference field with bottom-left origin and preserve the empty space above shallow chambers. Send ring centres, timestamp in milliseconds, tilt and pitch in radians. A change in count, invalid geometry or frames less than 400 ms apart suppress a stroke. Completion stops the session. This is a dry run for an external tracker.
+
+The [older adapter](robot/adapter.js) also supports a [pixel-coordinate stream](robot/example.jsonl) for the original residual controller.
 
 ```sh
 node robot/replay.js variable < robot/example.jsonl
@@ -130,6 +154,6 @@ node robot/replay.js fixed < robot/example.jsonl
 
 Supply one JSON object per line. Use a rectified view cropped to the water chamber, in pixels from the top left. Provide capture time `t` in milliseconds, image `width` and `height`, the two `posts` x coordinates in ascending order, the shared `tip` y coordinate and one `rings` centre pair per ring. The first valid frame establishes the expected count. The [adapter](robot/adapter.js) allows only one pump per decision, at least 200 ms apart across both sides. If the policy proposes both, it keeps the stronger one and uses recent stroke history to break ties. A zero means no stroke. Missing tracks, malformed geometry, frames less than 200 ms apart and an external `complete` flag give no stroke.
 
-The adapter only prints proposals. The separate camera test processes stills. Connecting continuous tracking to a motor driver remains hardware work. For a hardware trial, measure the target toy's geometry and fit the pump response to isolated left, right and combined strokes. Track free-fall time, peak rise, sideways drift and refill time. Compare held-out trajectories and win rates on each physical model before claiming transfer. Side-fed and air-bubble toys need their own flow models. A physical implementation also needs independent completion detection, stroke limits and a stop on stale observations.
+The adapter only prints proposals. The separate camera test processes stills. Connecting continuous tracking to a motor driver remains hardware work. For a hardware trial, measure the target toy's geometry and fit the pump response to isolated left, right and combined strokes. Track free-fall time, peak rise, sideways drift and refill time. Compare held-out trajectories and win rates on each physical model before claiming transfer. Air-bubble toys would need another flow model. A physical implementation also needs independent completion detection, stroke limits and a stop on stale observations.
 
 Barlow fonts are distributed under the [SIL Open Font License](docs/assets/OFL.txt).

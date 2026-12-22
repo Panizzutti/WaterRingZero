@@ -1,3 +1,4 @@
+import readout from '../docs/readout.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -169,7 +170,7 @@ test('robot replay matches the policy after camera coordinate conversion', () =>
   assert.equal(a({ ...frame, t: 4000, complete: true }).reason, 'complete')
 })
 
-import { shuffle } from '../docs/layout.js'
+import { shuffle, bounds, outlet, capacity } from '../docs/layout.js'
 import { planner, nextDecision, advance } from '../docs/planner.js'
 
 test('shuffle moves each nozzle, changes the outline and keeps rings inside the glass', () => {
@@ -182,8 +183,7 @@ test('shuffle moves each nozzle, changes the outline and keeps rings inside the 
     const params = shuffle(seed)
     assert.deepEqual(shuffle(seed), params)
     const e = create(i, params)
-    assert.notEqual(e.jets, e.rightJets)
-    assert(e.jets > e.layout.points[0][0] + 7 && W - e.rightJets < e.layout.points[1][0] - 7)
+    assert(e.jets < W - e.rightJets)
     features.add(JSON.stringify(e.layout.points))
     for (let t = 0; t < 4 * HZ; t++) {
       if (t % 60 === 0) press(e, t % 120 === 0 ? 0 : 1)
@@ -192,7 +192,7 @@ test('shuffle moves each nozzle, changes the outline and keeps rings inside the 
         for (const { nx, ny, offset } of e.layout.walls) {
           const dist = r.x * nx + r.y * ny - offset
           const reach = T + R * Math.sqrt(Math.max(0, 1 - (nx * r.nx + ny * r.ny) ** 2))
-          assert(dist > reach - 1.5)
+          assert(dist > reach * e.scale - 1.5)
         }
     }
   }
@@ -231,18 +231,30 @@ test('all chamber families fit their rings and two jets, with variable inclinati
       const options = shuffle(i, shape)
       const e = create(i, options)
       counts.add(e.rings.length)
-      assert(e.jets >= e.layout.points[0][0] + 7.99)
-      assert(W - e.rightJets <= e.layout.points[1][0] - 7.99)
-      assert(e.tip > e.base + 26)
+      for (const [i, q] of e.outlets.entries()) {
+        const b = bounds(e.layout, q.y)
+        if (q.side) assert(q.y > 0 && q.x === b[i])
+        else assert(q.y === 0 && q.x > b[0] && q.x < b[1])
+      }
+      assert(e.pegs[0].base !== e.pegs[1].base)
+      assert(e.pegs[0].tip !== e.pegs[1].tip)
+      assert(capacity(e.pegs, e.scale) >= e.rings.length)
+      for (const p of e.pegs) {
+        const [left, right] = bounds(e.layout, p.base)
+        assert(p.x >= left + 12 * e.scale && p.x <= right - 12 * e.scale)
+      }
       for (const r of e.rings) {
         for (const wall of e.layout.walls)
-          assert(wall.nx * r.x + wall.ny * r.y - wall.offset >= R + T)
+          assert(wall.nx * r.x + wall.ny * r.y - wall.offset >= (R + T) * e.scale - 1e-8)
         for (const q of e.rings)
-          if (q !== r) assert(Math.hypot(q.x - r.x, q.y - r.y) >= 2 * (R + T))
+          if (q !== r) assert(Math.hypot(q.x - r.x, q.y - r.y) >= 2 * (R + T) * e.scale - 1e-8)
       }
     }
   }
-  assert.deepEqual([...counts].sort(), [4, 5, 6, 7, 8])
+  assert.deepEqual(
+    [...counts].sort((a, b) => a - b),
+    [3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  )
   assert.throws(() =>
     chamber([
       [0, 0],
@@ -256,4 +268,97 @@ test('all chamber families fit their rings and two jets, with variable inclinati
   e.pitch = 0.25
   run(e, 36)
   assert(e.rings[0].z > 0)
+})
+
+test('opposite wall outlets generate inward flow, including on an asymmetric tank', () => {
+  for (const layout of [null, shuffle(215, 'Asymmetric').layout]) {
+    const outlets = [0, 1].map((i) => outlet(layout, i, true, 0.28, 90))
+    for (const i of [0, 1]) {
+      const e = create(42, { layout, outlets, count: 3 })
+      press(e, i)
+      run(e, 20)
+      const q = outlets[i],
+        sign = i ? -1 : 1
+      const f = flow(e, q.x + 16 * sign, q.y)
+      assert(f.u * sign > 160 && Math.abs(f.v) < Math.abs(f.u))
+    }
+  }
+})
+test('independent pin tips and shelves determine threading in the same frame', () => {
+  const pegs = [
+    { x: 39, base: 20, tip: 51 },
+    { x: 102, base: 39, tip: 90 },
+  ]
+  const e = create(10, { pegs, count: 2, scale: 0.6 })
+  for (const [i, r] of e.rings.entries()) {
+    Object.assign(r, { x: pegs[i].x, y: 62, z: 0, nx: 0, ny: 1, nz: 0 })
+    orient(r)
+  }
+  step(e)
+  assert.deepEqual(
+    e.rings.map((r) => r.peg),
+    [-1, 1],
+  )
+})
+test('randomized wide and skewed tanks fit both pegs and have enough stack height', () => {
+  for (const family of shapes)
+    for (let seed = 1; seed <= 2000; seed++) {
+      const c = shuffle(seed, family)
+      const e = create(seed, c)
+      if (family === 'Console') assert(e.layout.height < 75)
+      for (const p of c.pegs)
+        for (const [y, r] of [
+          [p.base, 12],
+          [p.tip, 4],
+        ]) {
+          const [a, b] = bounds(c.layout, y)
+          assert(p.x >= a + r * c.scale && p.x <= b - r * c.scale)
+        }
+      assert(capacity(c.pegs, c.scale) >= c.count)
+    }
+})
+
+import { readFileSync } from 'node:fs'
+import { tracked } from '../robot/tracked.js'
+import { neuralPlayer } from '../docs/planner.js'
+import { loadStrategy, view, inputs } from '../docs/strategy.js'
+test('calibrated ring tracks alone reproduce the web neural player', () => {
+  const model = loadStrategy(new Float32Array(readFileSync('docs/strategy.bin').buffer))
+  for (const variable of [false, true]) {
+    const c = shuffle(10, 'Console')
+    const pick = tracked({ ...c, points: c.layout.points }, variable ? 'variable' : 'fixed')
+    const decide = neuralPlayer(variable, model, readout)
+    const e = create(10, c)
+    for (let t = 0; t < 6000; t += 400) {
+      const f = { t, tilt: e.tilt, pitch: e.pitch, rings: e.rings.map((r) => [r.x, r.y]).reverse() }
+      const a = decide(e)
+      assert.deepEqual(pick(f), {
+        t,
+        left: a?.side === 0 ? a.power : 0,
+        right: a?.side === 1 ? a.power : 0,
+      })
+      assert.equal(pick({ ...f, t: t + 190 }).reason, 'early or out of order')
+      assert.equal(pick({ ...f, t: t + 400, rings: [] }).reason, 'invalid tracks')
+      assert.equal(inputs(view(e)).length, 113)
+      advance(e, a, 72)
+    }
+    assert.equal(pick({ complete: true }).reason, 'complete')
+    assert.equal(pick({ t: 6200 }).reason, 'complete')
+  }
+})
+
+test('after three waits the neural agent can choose either pump', () => {
+  for (const wanted of [0, 1]) {
+    const model = [
+      { weight: Array.from({ length: 5 }, () => Array(113).fill(0)), bias: [10, 0, 0, 0, 0] },
+    ]
+    model[0].bias[1 + wanted] = model[0].bias[2 - wanted] = 1
+    // A negative bias on the other side comes from the projected tilt.
+    model[0].weight[1 + wanted][2] = 1
+    model[0].weight[2 - wanted][2] = -1
+    const player = neuralPlayer(false, model)
+    const env = create(1, { tilt: 0.4 })
+    for (let i = 0; i < 3; i++) assert.equal(player(env), null)
+    assert.equal(player(env).side, wanted)
+  }
 })

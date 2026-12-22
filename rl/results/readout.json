@@ -1,0 +1,103 @@
+{
+  "mode": "readout",
+  "generations": 12,
+  "population": 16,
+  "shared": 8,
+  "unique": 4,
+  "validation": 32,
+  "base": 2570000,
+  "selected": 2,
+  "training": [
+    {
+      "generation": 0,
+      "reward": -14.408740079365081,
+      "wins": 4,
+      "seconds": 19.062152777777776,
+      "presses": 25.6875
+    },
+    {
+      "generation": 1,
+      "reward": -13.425324900793651,
+      "wins": 4,
+      "seconds": 18.91684027777778,
+      "presses": 24.4375
+    },
+    {
+      "generation": 2,
+      "reward": -12.341808035714287,
+      "wins": 5,
+      "seconds": 18.774479166666666,
+      "presses": 23.4375
+    },
+    {
+      "generation": 3,
+      "reward": -13.396698908730158,
+      "wins": 4,
+      "seconds": 18.578993055555557,
+      "presses": 25.6875
+    },
+    {
+      "generation": 4,
+      "reward": -14.038330853174603,
+      "wins": 4,
+      "seconds": 18.564756944444444,
+      "presses": 26.53125
+    },
+    {
+      "generation": 5,
+      "reward": -13.833777281746032,
+      "wins": 4,
+      "seconds": 18.51267361111111,
+      "presses": 26.625
+    },
+    {
+      "generation": 6,
+      "reward": -14.262879464285716,
+      "wins": 3,
+      "seconds": 18.959895833333334,
+      "presses": 28.6875
+    },
+    {
+      "generation": 7,
+      "reward": -14.568085317460316,
+      "wins": 4,
+      "seconds": 18.53611111111111,
+      "presses": 28.1875
+    },
+    {
+      "generation": 8,
+      "reward": -14.688306051587304,
+      "wins": 4,
+      "seconds": 18.64357638888889,
+      "presses": 29.0625
+    },
+    {
+      "generation": 9,
+      "reward": -15.008494543650794,
+      "wins": 4,
+      "seconds": 18.94184027777778,
+      "presses": 28.75
+    },
+    {
+      "generation": 10,
+      "reward": -14.6588814484127,
+      "wins": 4,
+      "seconds": 18.94184027777778,
+      "presses": 29
+    },
+    {
+      "generation": 11,
+      "reward": -14.231488095238095,
+      "wins": 4,
+      "seconds": 18.56875,
+      "presses": 29.21875
+    },
+    {
+      "generation": 12,
+      "reward": -13.433501984126982,
+      "wins": 5,
+      "seconds": 18.37152777777778,
+      "presses": 30.71875
+    }
+  ]
+}

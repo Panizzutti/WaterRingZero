@@ -1,10 +1,23 @@
-import { planner, policyPlayer, advance } from './planner.js?v=4'
-import { solve } from './search.js?v=4'
+import readout from './readout.js?v=6'
+import { planner, neuralPlayer, advance } from './planner.js?v=6'
+import { solve } from './search.js?v=6'
+import { loadStrategy } from './strategy.js?v=6'
+let model
 let decide,
   plan,
   expected = 0
-self.onmessage = ({ data: { env, ahead, adjustable, seed, policyOnly, deep } }) => {
-  decide ??= (policyOnly ? policyPlayer : planner)(adjustable, seed)
+self.onmessage = async ({
+  data: { env, ahead, adjustable, seed, policyOnly, physicsOnly, deep },
+}) => {
+  if (!decide) {
+    if (!physicsOnly) {
+      const response = await fetch(new URL('./strategy.bin?v=6', import.meta.url))
+      model = loadStrategy(new Float32Array(await response.arrayBuffer()))
+    }
+    decide = policyOnly
+      ? neuralPlayer(adjustable, model, readout)
+      : planner(adjustable, seed, model)
+  }
   advance(env, null, ahead)
   let info = {}
   if (deep && !ahead) {

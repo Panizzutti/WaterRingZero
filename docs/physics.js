@@ -1,3 +1,4 @@
+import { velocity } from './hydraulics.js?v=6'
 // Millimetres, seconds. +y is up, +z points towards the viewer.
 export const W = 160,
   H = 134,
@@ -72,6 +73,7 @@ function current(p, x, y, side, out) {
 export function flow(env, x, y, out = {}) {
   x = clamp(x, 0, W - 0.001)
   y = clamp(y, 0, H - 0.001)
+  if (env.outlets) return velocity(env, x, y, out)
   out.u = out.v = 0
   current(env.pumps[0], clamp(x + JET - env.jets - y * env.slopes[0], 0, W - 0.001), y, 1, out)
   current(env.pumps[1], clamp(x - JET + env.rightJets - y * env.slopes[1], 0.001, W), y, -1, out)
@@ -100,6 +102,9 @@ export function create(
     pitch = 0,
     slopes = [0, 0],
     base = BASE,
+    pegs = null,
+    outlets = null,
+    scale = 1,
     spacing = 54,
     tip = TIP,
     jets = JET,
@@ -110,7 +115,27 @@ export function create(
   } = {},
 ) {
   const rng = random(seed)
+  pegs ??= [(W - spacing) / 2, (W + spacing) / 2].map((x) => ({ x, base, tip }))
+  if (
+    pegs.length !== 2 ||
+    !pegs.every((p) => p.x > 0 && p.x < W && p.base > 0 && p.tip > p.base && p.tip < H) ||
+    pegs[0].x >= pegs[1].x
+  )
+    throw Error('Two ordered upright pegs required')
+  if (!(scale >= 0.5 && scale <= 1)) throw Error('Unsupported ring size')
+  const body = {
+    R: R * scale,
+    T: T * scale,
+    INV_I: INV_I / (scale * scale),
+    PEG: PEG * scale,
+    FOOT: FOOT * scale,
+    LIP: LIP * scale,
+    DEPTH: DEPTH * scale,
+    cosine: cosine.map((x) => x * scale),
+    sine: sine.map((x) => x * scale),
+  }
   const rings = Array.from({ length: count }, (_, i) => ({
+    body,
     x: ((i + 0.5) * W) / count + (rng() - 0.5) * 2,
     y: 13 + rng() * 18,
     z: 0,
@@ -129,12 +154,17 @@ export function create(
     orient(r)
   }
   const env = {
-    base,
+    scale,
+    pegs,
+    outlets,
+    body,
+    split: (pegs[0].x + pegs[1].x) / 2,
+    base: (pegs[0].base + pegs[1].base) / 2,
     pitch,
     slopes,
     rings,
-    posts: [(W - spacing) / 2, (W + spacing) / 2],
-    tip,
+    posts: pegs.map((p) => p.x),
+    tip: (pegs[0].tip + pegs[1].tip) / 2,
     jets,
     rightJets,
     layout,
@@ -149,7 +179,7 @@ export function create(
     rest: 0,
     won: false,
   }
-  if (layout || count > 6) seedRings(env, rng)
+  if (layout || count > 6 || pegs.some((p) => p.base !== BASE || p.tip !== TIP)) seedRings(env, rng)
   return env
 }
 export function press(env, side, power = 1) {
@@ -208,6 +238,7 @@ function shift(r, x, y, z) {
 // For a point on the centreline the moment arm normal to the contact
 // force determines the effective mass. Split position and velocity solves.
 function contact(a, b, x, y, z, nx, ny, nz, depth, u = 0, v = 0, w = 0) {
+  const { INV_I } = a.body
   const ax = y * nz - z * ny,
     ay = z * nx - x * nz,
     az = x * ny - y * nx
@@ -252,6 +283,7 @@ function contact(a, b, x, y, z, nx, ny, nz, depth, u = 0, v = 0, w = 0) {
   }
 }
 function wall(a, nx, ny, nz, d) {
+  const { R, T } = a.body
   // Analytic extreme of the circle in the wall normal direction.
   const k = nx * a.nx + ny * a.ny + nz * a.nz
   const h = Math.sqrt(Math.max(0, 1 - k * k))
@@ -271,6 +303,7 @@ function wall(a, nx, ny, nz, d) {
   )
 }
 function obstacle(a, env) {
+  const { R, T, DEPTH } = a.body
   if (a.x < 12) wall(a, 1, 0, 0, a.x)
   if (a.x > W - 12) wall(a, -1, 0, 0, W - a.x)
   if (a.y < 12) wall(a, 0, 1, 0, a.y)
@@ -283,9 +316,15 @@ function obstacle(a, env) {
   }
   if (a.z < 0) wall(a, 0, 0, 1, DEPTH / 2 + a.z)
   else wall(a, 0, 0, -1, DEPTH / 2 - a.z)
-  if (a.y < env.base - 14 || a.y > env.tip + 13) return
-  const q = a.x - env.posts[a.x < W / 2 ? 0 : 1]
-  if (Math.abs(q) > 26) return
+  for (let i = 0; i < env.pegs.length; i++) {
+    const p = env.pegs[i]
+    if (a.y >= p.base - 14 && a.y <= p.tip + 13 && Math.abs(a.x - p.x) < 23 * env.scale)
+      pegContact(a, p)
+  }
+}
+function pegContact(a, p) {
+  const { T, PEG, LIP, FOOT, cosine, sine } = a.body
+  const q = a.x - p.x
   // Peg is a vertical capsule, foot is a solid circular disc with rounded rim.
   for (let i = 0; i < N; i++) {
     const c = cosine[i],
@@ -299,11 +338,11 @@ function obstacle(a, env) {
     const y = c * a.ay + s * a.by,
       py = y + a.y
     if (rs < (PEG + T) ** 2) {
-      const dy = py - clamp(py, env.base, env.tip),
+      const dy = py - clamp(py, p.base, p.tip),
         d = Math.sqrt(rs + dy * dy)
       if (d < PEG + T && d > 1e-9) contact(a, null, x, y, z, px / d, dy / d, pz / d, PEG + T - d)
     }
-    const dy = py - env.base
+    const dy = py - p.base
     if (Math.abs(dy) < T + LIP) {
       const radial = Math.sqrt(rs),
         dr = Math.max(0, radial - FOOT + LIP)
@@ -318,6 +357,7 @@ function obstacle(a, env) {
 // Sample one hoop and project each point onto the other hoop's true circle.
 // Resolve the deepest contact, alternating the sampled hoop between passes.
 function pair(a, b) {
+  const { R, T, cosine, sine } = a.body
   const X = a.x - b.x,
     Y = a.y - b.y,
     Z = a.z - b.z
@@ -380,6 +420,7 @@ function pair(a, b) {
 }
 const local = {}
 function integrate(r, env, gx, gy, gz, ux, uy, uz) {
+  const { R, DEPTH, INV_I, cosine, sine } = r.body
   let fx = gx,
     fy = gy,
     fz = gz,
@@ -457,7 +498,7 @@ export function step(env) {
     gz = -uz * env.gravity * DT
   let speed = 0
   for (const r of rings) speed = Math.max(speed, integrate(r, env, gx, gy, gz, ux, uy, uz))
-  const steps = speed > 225 ? 2 : 1
+  const steps = Math.min(3, Math.max(1, Math.ceil(speed / (225 * env.scale))))
   for (let sub = 0; sub < steps; sub++) {
     const dt = DT / steps
     for (const r of rings) {
@@ -488,10 +529,12 @@ function solve(env, rings) {
   for (const r of rings) {
     orient(r)
     // The peg must intersect the interior of the ring disc in 3D.
-    const k = r.x < W / 2 ? 0 : 1,
+    const k = r.x < env.split ? 0 : 1,
+      p = env.pegs[k],
+      R = env.body.R,
       x = env.posts[k] - r.x
     const y = Math.abs(r.ny) > 1e-6 ? (r.nz * r.z - r.nx * x) / r.ny : Infinity
-    r.peg = x * x + y * y + r.z * r.z < R * R && r.y + y < env.tip && r.y + y > env.base ? k : -1
+    r.peg = x * x + y * y + r.z * r.z < R * R && r.y + y < p.tip && r.y + y > p.base ? k : -1
     if (r.peg >= 0) env.count++
   }
 }
@@ -499,17 +542,22 @@ function solve(env, rings) {
 // Pack loose rings low in the tank with room for their entire bounding
 // spheres. Use the same tests for asymmetric or user-specified polygons.
 function seedRings(env, rng) {
-  const reach = R + T
+  const reach = env.body.R + env.body.T
   const fits = (x, y) =>
     (env.layout?.walls ?? []).every((w) => w.nx * x + w.ny * y - w.offset >= reach) &&
-    env.posts.every((p) => Math.abs(p - x) > reach + 12 || y < env.base - 14 || y > env.tip + 14) &&
+    env.pegs.every(
+      (p) =>
+        Math.abs(p.x - x) > reach + env.body.FOOT ||
+        y < p.base - 14 * env.scale ||
+        y > p.tip + 14 * env.scale,
+    ) &&
     placed.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 >= (2 * reach) ** 2)
   const placed = []
   for (const r of env.rings) {
     let found = false
-    for (let y = reach + 0.5; y < H - reach && !found; y += 3) {
+    for (let y = reach + 0.5; y < H - reach && !found; y += 3 * env.scale) {
       const start = reach + rng() * 4
-      for (let x = start; x < W - reach; x += 3) {
+      for (let x = start; x < W - reach; x += 3 * env.scale) {
         const px = placed.length % 2 ? W - x : x,
           py = y + rng() * 3
         if (py > H - reach || !fits(px, py)) continue
@@ -520,5 +568,15 @@ function seedRings(env, rng) {
       }
     }
     if (!found) throw Error('Chamber too small for this many rings')
+  }
+}
+
+// Predictions only mutate the two pumps, the rigid bodies and scalar counters.
+// Geometry and inertia are immutable for the duration of a round.
+export function fork(env) {
+  return {
+    ...env,
+    rings: env.rings.map((r) => ({ ...r })),
+    pumps: env.pumps.map((p) => ({ ...p })),
   }
 }
