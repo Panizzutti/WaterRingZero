@@ -1,5 +1,5 @@
-import { create, press, step, fork, HZ } from './physics.js?v=7'
-import { renderer } from './render.js?v=7'
+import { create, press, step, fork, HZ, W, H } from './physics.js?v=12'
+import { projectY, renderer } from './render.js?v=12'
 const $ = (id) => document.getElementById(id)
 const draw = renderer($('demo-water'), $('demo-objects'))
 const ctx = $('trail').getContext('2d')
@@ -8,7 +8,7 @@ press(e, 0)
 for (let i = 0; i < 0.2 * HZ; i++) step(e)
 const capture = fork(e)
 const before = capture.rings[1]
-const point = (r) => [5 * r.x, 5 * (131 - r.y * 0.955 + r.z * 0.19)]
+const point = (r) => [(ctx.canvas.width * r.x) / W, (ctx.canvas.height * projectY(r.y, r.z)) / H]
 function update() {
   const ms = Number($('delay').value)
   const frame = fork(capture)
@@ -20,8 +20,11 @@ function update() {
   }
   draw(frame, 0)
   const after = frame.rings[1]
-  const distance = Math.hypot(after.x - before.x, after.y - before.y)
-  ctx.clearRect(0, 0, 800, 670)
+  const distance = Math.hypot(
+    after.x - before.x,
+    projectY(after.y, after.z) - projectY(before.y, before.z),
+  )
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
   ctx.shadowBlur = 6
   ctx.shadowColor = '#103752'
   ctx.strokeStyle = '#fff'

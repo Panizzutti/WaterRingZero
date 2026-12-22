@@ -1,12 +1,14 @@
+import { mountShell, samples } from './shell.js?v=12'
 import { listToys, saveToy } from './profiles.js?v=7'
 import { prepareEditor, edit, edited, check } from './editor.js?v=7'
-import { scenes } from './scenes.js?v=9'
-import { create, press, step, orient, HZ, W, H } from './physics.js?v=7'
-import { renderer } from './render.js?v=7'
+import { scenes } from './scenes.js?v=12'
+import { create, press, step, orient, HZ, W, H } from './physics.js?v=12'
+import { renderer } from './render.js?v=12'
 import { shuffle, shapes, arrange } from './layout.js?v=7'
-import { nextDecision } from './planner.js?v=7'
+import { nextDecision } from './planner.js?v=12'
 import results from './general.js?v=7'
 import { makeClock } from './clock.js'
+import { trackLandings, showLanding, playLanding } from './landings.js?v=12'
 
 document
   .querySelectorAll('svg:not([viewBox])')
@@ -24,8 +26,10 @@ const audio = $('#sound'),
 const held = [null, null],
   modifiers = new Set(),
   light = [0, 0]
+let caps = []
 let env,
   clock,
+  afterStep,
   active,
   bot,
   pending,
@@ -132,7 +136,11 @@ function reset(reuse = false) {
   stopAgent()
   if (reuse !== true) {
     seed = Math.floor(Math.random() * 2 ** 32)
-    if (!$('#repeat').checked) config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {}
+    if (!$('#repeat').checked) {
+      const pool = shapes.filter((name) => name !== env?.layout?.name)
+      const next = pool[Math.floor(Math.random() * pool.length)]
+      config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32), next) : {}
+    }
   }
   try {
     env = create(seed, config)
@@ -148,21 +156,30 @@ function reset(reuse = false) {
   $('#target').textContent = '/ ' + env.rings.length
   showTank()
   const glass = $('#tank')
-  const border = $('#seal')
-  const shape = env.layout?.points
-    .map(([x, y]) => (x / W) * 100 + '% ' + (100 - (y / H) * 100) + '%')
-    .join(',')
-  glass.style.clipPath = shape ? 'polygon(' + shape + ')' : ''
-  border.style.clipPath = glass.style.clipPath
+  const host = $('#seal')
+  if (env.layout) {
+    const kind = env.layout.name
+    // Lock the finish to the tank when replaying with a different player.
+    const demo = Object.values(samples).find(
+      ([name, , , start]) => kind === name && env.layout.seed === start,
+    )
+    const finish = demo ? 0 : (env.layout.seed ?? seed)
+    const material = ['Capsule', 'Console', 'Pocket', 'Arcade', 'Panorama'].includes(kind)
+      ? 'plastic'
+      : kind === 'Dome'
+        ? 'wood'
+        : ['silver', 'copper', 'gold', 'wood'][finish % 4]
+    caps = mountShell(glass, env, material, finish, bindPump)
+  } else {
+    delete host.dataset.shell
+    host.querySelectorAll('.mould,.lens,.cap').forEach((el) => el.remove())
+    caps = []
+    for (const key of ['clipPath', 'width', 'height', 'top', 'left', 'borderRadius'])
+      glass.style[key] = ''
+    glass.style.removeProperty('--water-height')
+  }
   strokes = 0
   lastStroke = -Infinity
-  const compact = env.layout?.height < 116
-  $('#stage').classList.toggle('compact', compact)
-  $('#stage').style.setProperty(
-    '--liquid',
-    compact ? (89.9 * env.layout.height) / W + 'cqw' : '0cqw',
-  )
-  $('#stage').style.height = compact ? 12 + (89.9 * env.layout.height) / W + 'cqw' : ''
   if (first && !env.layout) {
     // Paused display pose, released into the regular integrator on first input.
     const pose = [
@@ -180,7 +197,22 @@ function reset(reuse = false) {
     })
   }
   first = false
-  clock = makeClock(tick)
+  glass.querySelectorAll('.landing-pop').forEach((tag) => tag.remove())
+  const advance = makeClock(tick)
+  let previous = null
+  let showFrom = 0
+  // Keep the tracker in sync even if a long frame needs many physics steps.
+  clock = (now) => {
+    const gap = previous === null || now === null ? 0 : (now - previous) / 1000
+    showFrom = env.tick + (gap - 0.25) * HZ
+    previous = now
+    return advance(now)
+  }
+  afterStep = trackLandings(env, (ring, index) => {
+    if (env.tick < showFrom) return
+    showLanding(glass, env, ring, index)
+    if (audio.ariaPressed === 'true') playLanding(ctx, env.count)
+  })
   active = false
   assisted = false
   clear()
@@ -262,14 +294,13 @@ function tick() {
     const { action } = pending
     if (action) fire(action.side, action.power)
     if (policyOnly) {
-      // Only capture real frames. No forward simulation for neural inference.
+      // Schedule the next observation from the actual game clock.
       captureAt = pending.at - lagTicks + nextDecision(action, true)
       pending = null
     } else requestPlan(nextDecision(action))
   }
-  const was = env.count
   step(env)
-  if (env.count > was) tone(580 + env.count * 80, 1100, 0.065, 0.24)
+  afterStep()
   if (env.won) {
     const record = best(),
       pb =
@@ -306,7 +337,9 @@ function frame(now) {
   if (inView && !dialog.open && !lab.open && !settings.open && !gallery.open && !document.hidden) {
     const dt = clock(now)
     for (let i = 0; i < 2; i++) {
-      buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
+      const pushed = held[i] !== null || env.tick < light[i]
+      buttons[i].classList.toggle('down', pushed)
+      caps[i]?.classList.toggle('pushed', pushed)
     }
     if (dt || !env.tick) draw(env, Math.min(dt, 0.05), $('#currents').checked)
     if (active) ui()
@@ -339,7 +372,7 @@ function clear() {
   held.fill(null)
   modifiers.clear()
 }
-buttons.forEach((b, i) => {
+function bindPump(b, i) {
   b.oncontextmenu = (e) => e.preventDefault()
   b.onpointerdown = (e) => {
     if (e.button !== 0) return
@@ -354,7 +387,8 @@ buttons.forEach((b, i) => {
       up(i, 'click')
     }
   }
-})
+}
+buttons.forEach(bindPump)
 const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
   if (
@@ -466,7 +500,7 @@ function toggleAgent() {
     assisted = true
     agentStart = env.tick
     lagTicks = policyOnly ? Math.round((Number($('#lag').value) * HZ) / 1000) : 0
-    bot = new Worker(new URL('./agent-worker.js?v=10', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=12', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       if (data.ms !== undefined) {
         thinking = data.ms / 1000
@@ -696,7 +730,22 @@ if (/^[1-5]$/.test(link.get('pegs'))) {
   $('#repeat').checked = true
   reset(true)
 } else if (link.get('toy') === 'wide') wide()
-else reset()
+else if (Object.hasOwn(samples, link.get('toy'))) {
+  seed = samples[link.get('toy')][3]
+  config = shuffle(seed, samples[link.get('toy')][0], 2)
+  shuffled = true
+  reset(true)
+} else reset()
+for (const el of document.querySelectorAll('#try-toys button'))
+  el.onclick = () => {
+    gallery.close()
+    const [family, , , start] = samples[el.dataset.toy]
+    seed = start
+    config = shuffle(seed, family, 2)
+    shuffled = true
+    $('#repeat').checked = false
+    reset(true)
+  }
 function previewRun() {
   $('#lag').value = '120'
   $('#lag').oninput()

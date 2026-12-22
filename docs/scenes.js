@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector)
 const names = {
+  spring: 'Clear water',
   lagoon: 'Lagoon',
   reef: 'Coral reef',
   duck: 'Duck & cover',
@@ -15,19 +16,24 @@ export function scenes(store, pause) {
   let selected = store('scene'),
     objectURL,
     layout
-  if (!Object.hasOwn(names, selected)) selected = 'lagoon'
+  if (!Object.hasOwn(names, selected)) selected = 'spring'
   roll.checked = store('rollArt') === 'true'
 
   function draw() {
     const file = selected === 'photo' ? objectURL : 'assets/' + selected + '.jpg'
     const tank = $('#tank')
     tank.style.backgroundImage = 'url("' + file + '")'
-    tank.style.backgroundSize = selected === 'photo' ? 'cover' : '100% 100%'
+    tank.style.backgroundSize =
+      selected === 'spring'
+        ? '100% var(--water-height,112%)'
+        : selected === 'photo'
+          ? 'cover'
+          : '100% 100%'
     $('#stage').dataset.scene = selected
     for (const b of $('#scenes').children) b.ariaPressed = String(b.dataset.scene === selected)
     // Fit the painted insert inside the shoulders of a shaped tank, with
     // a soft bleed beyond the print so the glass stays filled to the rim.
-    art.hidden = !layout || ['reef', 'lagoon', 'photo'].includes(selected)
+    art.hidden = !layout || ['spring', 'reef', 'lagoon', 'photo'].includes(selected)
     if (!art.hidden) {
       const h = layout.height
       let left = 0,

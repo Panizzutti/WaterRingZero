@@ -12,7 +12,8 @@
 <link rel="stylesheet" href="portal.css?v=9">
 <link rel="stylesheet" href="camera.css?v=9">
 <link rel="stylesheet" href="arena.css?v=11">
-<link rel="stylesheet" href="tiers.css?v=11">
+<link rel="stylesheet" href="tiers.css?v=12">
+<link rel="stylesheet" href="shell.css?v=12">
 <link rel="preload" as="image" href="assets/poolside.jpg" media="(min-width:861px) and (min-height:501px)">
 </head>
 <body id="top">
@@ -57,7 +58,7 @@
 <header>
 <div class="badge"><svg viewBox="0 0 54 46" class="mark"><g transform="skewX(-13)" stroke-width="5" stroke-linecap="butt"><path d="M10 12h20M6 22h19M2 32h24"/><circle cx="35" cy="22" r="15" stroke-width="7" fill="#f3f2df"/></g></svg>WATERRING<span>ZERO</span></div>
 <nav aria-label="Toy controls">
-<button id="paint" aria-label="Backgrounds" title="Backgrounds" aria-haspopup="dialog"><svg><path d="M12 3a9 9 0 1 0 0 18c4 0 0-5 3-5h2c7 0 4-13-5-13Z"/><g stroke-width="3"><path d="M7 12h.01M10 8h.01M15 8h.01M17 12h.01"/></g></svg></button>
+<button id="paint" aria-label="Toys and backgrounds" title="Toys and backgrounds" aria-haspopup="dialog"><svg><path d="M12 3a9 9 0 1 0 0 18c4 0 0-5 3-5h2c7 0 4-13-5-13Z"/><g stroke-width="3"><path d="M7 12h.01M10 8h.01M15 8h.01M17 12h.01"/></g></svg></button>
 <button id="sound" aria-label="Sound" title="Sound" aria-pressed="true"><svg><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="on" d="M16 9q3 3 0 6m3-9q5 6 0 12"/><path id="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
 <button id="help" aria-label="How to play" title="How to play"><svg><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12 12 14m0 3h.01"/></svg></button>
 <button id="reset" aria-label="Restart" title="Restart (R)"><svg><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
@@ -90,13 +91,16 @@
 <p><b>Fixed</b> gives a full pulse with each tap. Try alternating sides, or press both together.</p>
 <p><b>Variable</b> fires as soon as you touch the button. Tap near + for full power or near − for a gentle pulse. Anywhere in between works too. Each pump needs 0.2 seconds to refill.</p>
 <p>Use <b>A</b> and <b>D</b> or the arrow keys on a keyboard. In Variable mode, press <b>↑</b> or <b>↓</b> with a pump for a strong or gentle jet. The default is medium. Press <b>R</b> to restart.</p>
-<p><b>Shuffle</b> changes the tank, jets, number and positions of pegs, ring count and inclination. Use <b>Tank &amp; tilt</b> to adjust the shape, rings, jets and gravity. Tap the palette to change the background without interrupting play. Each restart makes another toy until you tap <b>Classic</b>. Best times are for upright Classic only.</p>
+<p><b>Shuffle</b> changes the tank, jets, number and positions of pegs, ring count and inclination. Use <b>Tank &amp; tilt</b> to adjust the shape, rings, jets and gravity. Tap the palette to choose a toy or change the background. Switching backgrounds keeps the game running. Each restart makes another toy until you tap <b>Classic</b>. Best times are for upright Classic only.</p>
 <p><b>Watch AI</b> tries possible strokes in simulation and waits when the current is already helping. It stops after 45 seconds. Assisted rounds are excluded from your best time.</p>
 <a href="https://github.com/Panizzutti/WaterRingZero" target="_blank" rel="noopener">Physics and training on GitHub ↗</a>
 <button id="close">Got it</button>
 </dialog>
 <dialog id="gallery" aria-labelledby="galleryTitle">
-<h2 id="galleryTitle">Backgrounds</h2>
+<h2 id="galleryTitle">Try a toy</h2>
+<div id="try-toys"><button data-toy="fish">Fish</button><button data-toy="console">Console</button><button data-toy="phone">Phone</button><button data-toy="wood">Walnut</button></div>
+<p class="fine">Choose a toy to start a new round.</p>
+<h2>Backgrounds</h2>
 <div id="scenes"></div>
 <label class="toggle"><input id="rollArt" type="checkbox">Random background each round</label>
 <div class="watch"><label for="localPhoto">Use my photo</label><input id="localPhoto" type="file" accept="image/*" hidden><button id="galleryClose">Done</button></div>
@@ -137,11 +141,11 @@
 <input id="lag" type="range" min="0" max="270" step="5" value="0"></label>
 <div class="watch"><button id="plain">Neural</button><button id="physics">Physics</button><button id="planned">Hybrid</button></div>
 <p class="fine"><b>Neural</b> sees two front views of simulated ring positions plus tank measurements. The slider adds a fixed delay between seeing a frame and pressing. It applies to Neural and PPO. <b>Physics</b> tries strokes in 3D up to 1.7 seconds ahead. <b>Hybrid</b> combines both.</p>
-<div class="watch"><button id="ppo">Try PPO preview · 53,248 games</button></div>
-<p class="fine">On 600 validation games with camera errors and delay, PPO won 157 with 39.7 presses per game. Neural won 131 with 45.5. Try 120 ms above. The preview assigns half to the camera and half to the motor.</p>
+<div class="watch"><button id="ppo">Arena · PPO + physics · 53,248 games</button></div>
+<p class="fine">On the earlier simulator, PPO alone won 157 of 600 validation games. The arena player adds short physics forecasts to that network. Try 120 ms above. The preview assigns half to the camera and half to the motor.</p>
 <button id="deep">Try deep search</button>
 <p class="fine">Deep search compares longer sequences before the clock starts. If it finds no solution, the live planner takes over.</p>
-<h3>72 test rounds</h3>
+<h3>72 earlier test rounds</h3>
 <table>
 <thead><tr><th>Agent</th><th>Classic</th><th>Shuffle</th><th>Time</th><th>Presses</th></tr></thead>
 <tbody id="scores"></tbody>
@@ -226,7 +230,7 @@
     <div id="tier-list" aria-label="Completed games by tier"></div>
   </div>
   <div class="studio-base">
-    <div class="model-id"><svg viewBox="0 0 24 24"><use href="#bot"/></svg><span id="a-version">PPO player</span><span id="a-mode"></span></div>
+    <div class="model-id"><svg viewBox="0 0 24 24"><use href="#bot"/></svg><span id="a-version">PPO + physics</span><span id="a-mode"></span></div>
     <div id="arena-form" hidden><span id="form-label"></span><div id="form-plot" role="img"></div></div>
     <div class="request-buttons">
     <button id="boss-request" disabled><svg viewBox="0 0 24 24"><path d="M4 17 2 6l6 5 4-8 4 8 6-5-2 11Zm2 4h12"/></svg><span id="boss-request-label">Boss tank</span></button>
@@ -236,10 +240,11 @@
   <div id="request-message" role="status"></div>
   <div class="studio-info">
     <details><summary>How to read the scores</summary>
+      <p>The PPO network proposes a stroke. Short simulations check whether a ring can coast onto a peg or a different stroke can free a stuck ring. These checks use the simulated 3D state. Some rings can still wedge between shelves. The physical robot would have to estimate it from camera images.</p>
       <p>Each tank gets 45 seconds at normal speed. The power meter on the side that fired shows the latest stroke. The AI can wait or choose 70% or 100% power on either side. The simulator allows 60 ms for the camera and another 60 ms for the motor.</p>
       <p>Tap a tier to see its odds, totals and average scores. The count includes completed rounds, including requested bosses. Tiers change the artwork. A tier request also asks for a tough boss layout. Start with five free tickets and earn one for each round you watch for at least five seconds through the finish. Tickets have no cash value.</p>
-      <p>Round reward resets with each tank. Landing a ring earns a share of two points. Losing it gives those points back. A press costs 0.025 points and time costs up to 0.04 per decision while rings remain. Landing them all earns a five-point bonus.</p>
-      <p>The green line shows the win rate on the same validation games throughout PPO training. The dashed line marks the starting policy. The trainer picks a player using wins, speed and press count. A change of a few wins can be noise.</p>
+      <p>A +1 marks each newly landed ring. Demo rounds showcase selected layouts and stay out of the totals. Round reward resets with each tank. Landing a ring earns a share of two points. Losing it gives those points back. A press costs 0.025 points and time costs up to 0.04 per decision while rings remain. Landing them all earns a five-point bonus.</p>
+      <p>The green line tracks the network alone on the earlier simulator. Arena results include the new contact solver and physics forecasts. The dashed line marks the starting policy. The trainer picks a player using wins, speed and press count. A change of a few wins can be noise.</p>
       <p>The two small charts track average seconds and presses per game across up to eight recent checks. Both include timeouts. The colored bars show reward in the last 20 completed arena rounds. Taller bars above zero mean higher reward. Each gold bar marks a win.</p>
       <p id="feed-explanation"></p>
       <p>Challenge rounds favor shapes, peg counts and jet placements that beat the AI in recent rounds. Request a free Boss tank for an extra hard layout. Viewer designs can be very hard. The simulator checks peg capacity, but a win is never guaranteed.</p>
@@ -310,7 +315,7 @@
 <div>
 <small>Timing experiment</small>
 <h2>Does delay matter?</h2>
-<p>The same neural player faced 1,000 starting positions three times. Each set included 100 Classic games and 900 shuffled games, split evenly between fixed and variable power.</p>
+<p>On the earlier simulator, the same neural player faced 1,000 starting positions three times. Each set included 100 Classic games and 900 shuffled games, split evenly between fixed and variable power.</p>
 <p>With a simulated delay it won 96 of 100 Classic games, but only 29 of 300 games with two side jets. Timing can help or hurt a particular shot. Adapting to new toys is still the hard part.</p>
 </div>
 <div class="results">
@@ -339,7 +344,7 @@
 <button data-player="plain"><span>Neural</span><meter min="0" max="72" value="18"></meter><b>18</b><i>▶</i></button>
 <button data-player="physics"><span>Physics</span><meter min="0" max="72" value="44"></meter><b>44</b><i>▶</i></button>
 <button data-player="planned"><span>Hybrid</span><meter min="0" max="72" value="47"></meter><b>47</b><i>▶</i></button>
-<p class="note">12 Classic and 60 shuffled games. Choose a row to watch that player. <a href="https://github.com/Panizzutti/WaterRingZero#training-and-results">Full comparison ↗</a></p>
+<p class="note">12 Classic and 60 shuffled games on the earlier simulator. Choose a row to watch that player. <a href="https://github.com/Panizzutti/WaterRingZero#training-and-results">Full comparison ↗</a></p>
 </div>
 </section>
 <section class="spread">
@@ -348,7 +353,8 @@
 <h2>Learning across toys</h2>
 <p>A physics teacher scored five moves at 18,420 decision points across 2,048 simulated games. A network learned to predict those scores. Another 2,304 trials tuned how it picks a move, rewarding speed and penalizing extra presses.</p>
 <p>A new experiment uses proximal policy optimization (PPO) to update the whole network. It varies tank shapes, one to five pegs, three to twelve rings, bottom and side jets, tilt, drag and input delays.</p>
-<a class="go" href="#play" id="previewPPO">Watch PPO with 120 ms delay →</a>
+<p><b>Do the forecasts help?</b> Each of 100 layouts ran twice with a 120 ms delay. The same network cleared 11 alone and 17 with physics checks. It averaged 47.3 and 46.6 presses respectively. This small simulation test covers all ten tank families. <a href="https://github.com/Panizzutti/WaterRingZero/blob/main/stream/compare.js">Repeat the test ↗</a></p>
+<a class="go" href="#play" id="previewPPO">Watch PPO + physics with 120 ms delay →</a>
 </div>
 <div class="results" id="progress">
 <h3>Training history</h3>
@@ -368,7 +374,7 @@
 <tr id="candidate"><th>PPO</th><td>157</td><td>38.23 s</td><td>39.74</td></tr>
 </tbody>
 </table>
-<p class="note">The playable preview is fixed at 53,248 games. Means include timeouts. These are simulation results. <a href="validation.json" target="_blank" rel="noopener">Data ↗</a></p>
+<p class="note">The preview pairs the network saved at 53,248 games with short physics forecasts. These results measure the network alone on the earlier simulator. Means include timeouts. <a href="validation.json" target="_blank" rel="noopener">Data ↗</a></p>
 </div>
 </section>
 <section class="limit">
@@ -425,5 +431,5 @@
 </section>
 </div>
 <div class="end"><a href="#top">↑ Back to the top</a><a href="https://github.com/Panizzutti/WaterRingZero">GitHub ↗</a></div>
-<script type="module" src="portal.js?v=11"></script>
+<script type="module" src="portal.js?v=12"></script>
 </body></html>

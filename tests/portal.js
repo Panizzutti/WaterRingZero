@@ -15,7 +15,7 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
   })
-  await page.goto(base + '?v=10')
+  await page.goto(base + '?v=12.1')
   await page.evaluate(() => document.fonts.ready)
   const shot = async (n) => page.screenshot({ path: '.local/review-' + n + '.png' })
   await shot('home')

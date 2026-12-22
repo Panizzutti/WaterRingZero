@@ -241,9 +241,13 @@ function shift(r, x, y, z) {
   r.ny += z * nx - x * nz
   r.nz += x * ny - y * nx
 }
+// Largest unresolved penetration in the current constraint sweep (millimetres).
+let sweepError = 0
+
 // For a point on the centreline the moment arm normal to the contact
 // force determines the effective mass. Split position and velocity solves.
 function contact(a, b, x, y, z, nx, ny, nz, depth, u = 0, v = 0, w = 0) {
+  sweepError = Math.max(sweepError, depth)
   const { INV_I } = a.body
   const ax = y * nz - z * ny,
     ay = z * nx - x * nz,
@@ -360,8 +364,8 @@ function pegContact(a, p) {
     }
   }
 }
-// Sample one hoop and project each point onto the other hoop's true circle.
-// Resolve the deepest contact, alternating the sampled hoop between passes.
+// A height test alone misses the contact between two tilted rings on a
+// common peg. Measure the rims in 3D regardless of the previous score.
 function pair(a, b) {
   const { R, T, cosine, sine } = a.body
   const X = a.x - b.x,
@@ -369,23 +373,16 @@ function pair(a, b) {
     Z = a.z - b.z
   const d2 = X * X + Y * Y + Z * Z
   if (d2 > 4 * (R + T) ** 2) return
-  // Threaded hoops have a fixed vertical order. Resolve broad face contact
-  // as well as local rim contact to keep a loaded stack from collapsing.
-  if (a.peg >= 0 && a.peg === b.peg && Math.abs(Y) < 2 * T) {
-    contact(a, b, 0, 0, 0, 0, Y >= 0 ? 1 : -1, 0, 2 * T - Math.abs(Y))
-    return
-  }
-  let best = 4 * T * T,
+  // Leave half a sample spacing of margin when locating the nearest arc.
+  const range = 2 * T + (R * Math.PI) / N
+  let best = range * range,
     A,
     B,
-    C,
-    D,
-    E,
-    F
+    C
   for (let i = 0; i < N; i++) {
     const c = cosine[i],
-      s = sine[i],
-      x = c * a.ax + s * a.bx,
+      s = sine[i]
+    const x = c * a.ax + s * a.bx,
       y = c * a.ay + s * a.by,
       z = c * a.az + s * a.bz
     const u = X + x,
@@ -394,7 +391,7 @@ function pair(a, b) {
     const h = u * b.nx + v * b.ny + w * b.nz
     if (h * h >= best) continue
     const l = u * u + v * v + w * w - h * h
-    if (l < (R - 2 * T) ** 2 || l > (R + 2 * T) ** 2) continue
+    if (l < (R - range) ** 2 || l > (R + range) ** 2) continue
     const r = Math.sqrt(l),
       dist = h * h + (r - R) ** 2
     if (dist >= best) continue
@@ -402,26 +399,51 @@ function pair(a, b) {
     A = x
     B = y
     C = z
-    D = ((u - h * b.nx) * R) / r
-    E = ((v - h * b.ny) * R) / r
-    F = ((w - h * b.nz) * R) / r
   }
-  if (best < 4 * T * T && best > 1e-16) {
-    const len = Math.sqrt(best)
-    contact(
-      a,
-      b,
-      A,
-      B,
-      C,
-      (X + A - D) / len,
-      (Y + B - E) / len,
-      (Z + C - F) / len,
-      2 * T - len,
-      D,
-      E,
-      F,
-    )
+  if (A === undefined) return
+
+  // Refine angle on A with a bounded Newton step. The nearest point on B
+  // is the normalized projection into its plane, so the distance, slope and
+  // curvature are all analytic. The contact impulse uses both moment arms.
+  for (let pass = 0; pass < 2; pass++) {
+    const u = X + A,
+      v = Y + B,
+      w = Z + C
+    const h = u * b.nx + v * b.ny + w * b.nz
+    const px = u - h * b.nx,
+      py = v - h * b.ny,
+      pz = w - h * b.nz
+    const radius = Math.sqrt(px * px + py * py + pz * pz)
+    if (radius < 1e-8) return
+    const k = R / radius
+    const D = px * k,
+      E = py * k,
+      F = pz * k
+    const dx = u - D,
+      dy = v - E,
+      dz = w - F
+    if (!pass) {
+      const tx = a.ny * C - a.nz * B,
+        ty = a.nz * A - a.nx * C,
+        tz = a.nx * B - a.ny * A
+      const slope = tx * dx + ty * dy + tz * dz
+      const tangent = tx * b.nx + ty * b.ny + tz * b.nz
+      const radial = (D * tx + E * ty + F * tz) / R
+      const curvature =
+        R * R - A * dx - B * dy - C * dz - k * (R * R - tangent * tangent - radial * radial)
+      if (curvature > 1e-6 && Math.abs(slope) > 1e-7) {
+        const dt = clamp(-slope / curvature, -Math.PI / N, Math.PI / N)
+        const inv = 1 / Math.sqrt(1 + dt * dt)
+        A = (A + dt * tx) * inv
+        B = (B + dt * ty) * inv
+        C = (C + dt * tz) * inv
+        continue
+      }
+    }
+    const len = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    if (len >= 2 * T || len < 1e-8) return
+    contact(a, b, A, B, C, dx / len, dy / len, dz / len, 2 * T - len, D, E, F)
+    return
   }
 }
 const local = {}
@@ -519,7 +541,10 @@ export function step(env) {
   env.won = env.rest >= HZ / 2
 }
 function solve(env, rings) {
-  for (let it = 0; it < 5; it++) {
+  // Loose rings usually need only a single sweep. A heavy stack needs
+  // several passes to propagate pressure from the shelf through each rim.
+  for (let it = 0; it < 20; it++) {
+    sweepError = 0
     for (let i = 0; i < rings.length; i++) {
       const a = rings[i]
       orient(a)
@@ -530,6 +555,7 @@ function solve(env, rings) {
         else pair(a, b)
       }
     }
+    if (sweepError < 0.035 * env.scale) break
   }
   env.count = 0
   for (const r of rings) {

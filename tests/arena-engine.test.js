@@ -66,7 +66,7 @@ test('a win during motor transit settles the planned stroke and bonus exactly on
 test('one-tick playback agrees with batched PPO inference and raw rollout rewards', () => {
   const actor = loadActor(new Float32Array(readFileSync('docs/ppo.bin').buffer))
   const spec = makeDirector(0)()
-  const round = makeRound(actor, spec)
+  const round = makeRound(actor, spec, { hybrid: false })
   const env = create(spec.seed)
   const choose = delayedPlayer(actor, spec.variable)
   let total = 0

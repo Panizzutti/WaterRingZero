@@ -1,11 +1,12 @@
+import { mountShell, samples } from './shell.js?v=12'
 import { collection } from './collection.js?v=11'
-import { celebrate, resetCheers } from './cheers.js?v=10'
-import { makeBoss, makeDirector, makeRound } from './arena-engine.js?v=11'
-import { loadActor } from './delayed.js?v=8'
-import { create, W, H, HZ } from './physics.js?v=7'
+import { celebrate, resetCheers } from './cheers.js?v=12'
+import { makeBoss, makeDirector, makeRound } from './arena-engine.js?v=12'
+import { loadActor } from './delayed.js?v=12'
+import { create, HZ } from './physics.js?v=12'
 import { shuffle, shapes, capacity } from './layout.js?v=7'
-import { renderer } from './render.js?v=10'
-import { challengeConfig } from './challenge.js?v=10'
+import { renderer } from './render.js?v=12'
+import { challengeConfig } from './challenge.js?v=12'
 
 const $ = (id) => document.getElementById(id)
 const write = (id, value) => {
@@ -17,6 +18,9 @@ const percent = (row) => rate(row).toFixed(1) + '%'
 const signed = (value, places = 2) =>
   (value > 0 ? '+' : '') + value.toFixed(places).replace('-', '−')
 const broadcast = document.documentElement.classList.contains('broadcast')
+const sampleKey = new URLSearchParams(location.search).get('toy')
+const sample = Object.hasOwn(samples, sampleKey) && !broadcast ? samples[sampleKey] : null
+let caps = []
 const lite = new URLSearchParams(location.search).has('lite')
 const staticSite =
   location.protocol === 'file:' ||
@@ -28,6 +32,7 @@ const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] || 1
 const setAttribute = (id, name, value) => $(id).setAttribute(name, value)
 const plot = (id, d) => setAttribute(id, 'd', d)
 let round,
+  afterStep,
   player,
   packaged,
   active = false,
@@ -117,7 +122,7 @@ function learning(data) {
   write('a-latest', 'Latest ' + percent(last))
   write(
     'arena-caption',
-    fmt(last.games) + ' validation games · ' + fmt(last.wins) + ' wins at last check',
+    'PPO validation · ' + fmt(last.wins) + ' wins in ' + fmt(last.games) + ' games',
   )
   const history = [rate(baseline), ...rows.map(rate)]
   const low = Math.floor(Math.min(...history) - 0.25),
@@ -166,14 +171,16 @@ function learning(data) {
       : 'This preview plays new rounds in your browser with a saved PPO network. The learning curve is a snapshot of its training history. Watching does not train the network.',
   )
 }
-function showGlass(id, env, background = 'lagoon') {
+function showGlass(id, env) {
   const tank = $(id)
-  const shape = env.layout?.points
-    .map(([x, y]) => (100 * x) / W + '% ' + (100 - (100 * y) / H) + '%')
-    .join(',')
-  tank.style.clipPath = shape ? 'polygon(' + shape + ')' : ''
-  tank.style.transform = 'translateY(' + (((env.layout?.height ?? H) - H) / H) * 50 + '%)'
-  tank.style.backgroundImage = 'url(assets/' + background + '.jpg)'
+  if (id === 'arena-tank') {
+    caps = mountShell(
+      tank,
+      env,
+      $('arena').dataset.tier,
+      round.spec.type === 'Demo' ? 0 : round.spec.seed,
+    )
+  } else mountShell(tank, env, 'plastic', env.layout?.seed ?? 0)
 }
 
 const scores = collection(async (tier, online) => {
@@ -214,6 +221,8 @@ function powerDisplays() {
     const el = $('a-' + side)
     const age = (round.env.tick - jet.tick) / HZ
     const visible = age < 1.65 && !round.done
+    const cap = caps[side === 'left' ? 0 : 1]
+    cap?.classList.toggle('pushed', visible && age < 0.19)
     el.classList.toggle('fired', visible)
     el.classList.toggle('latest', visible && jet.tick === round.lastPress && age < 0.42)
     el.classList.toggle('full', jet.power === 1)
@@ -238,7 +247,7 @@ function powerDisplays() {
 function begin(spec, n, actor, tier, onAir = false) {
   round = makeRound(actor.net, spec)
   const { env } = round
-  resetCheers()
+  afterStep = resetCheers(env, () => elapsed * HZ - env.tick <= HZ / 4)
   scores.begin(tier, onAir)
   jets.left = {}
   jets.right = {}
@@ -250,7 +259,7 @@ function begin(spec, n, actor, tier, onAir = false) {
   eventUntil = 0
   write('arena-number', 'Round ' + String(n).padStart(2, '0') + '  /  ' + spec.type)
   write('arena-name', spec.title)
-  write('a-version', 'PPO checkpoint ' + fmt(actor.episode || packaged.games))
+  write('a-version', 'PPO + physics · ' + fmt(actor.episode || packaged.games))
   write(
     'a-mode',
     (spec.variable === false ? 'Fixed' : 'Variable') +
@@ -260,13 +269,23 @@ function begin(spec, n, actor, tier, onAir = false) {
   )
   $('arena-result').hidden = true
   $('ring-strip').replaceChildren(...env.rings.map(() => document.createElement('span')))
-  showGlass('arena-tank', env, ['lagoon', 'reef', 'duck', 'space', 'sushi'][(n - 1) % 5])
+  showGlass('arena-tank', env)
   reward()
   render(0)
 }
 
 function next(spec, tier) {
-  const picked = spec ?? director(['Viewer', 'Boss'].includes(round?.spec.type) ? null : round)
+  if (!sequence && !spec && sample) {
+    const [family, material, title, start] = sample
+    return begin(
+      { seed: start, family, pegs: 2, title, type: 'Demo', variable: true },
+      1,
+      player,
+      material,
+    )
+  }
+  const picked =
+    spec ?? director(['Viewer', 'Boss', 'Demo'].includes(round?.spec.type) ? null : round)
   begin(picked, sequence + 1, player, tier)
 }
 
@@ -293,9 +312,12 @@ function reward(visible = false) {
   else if (gain)
     write(
       'reward-event',
-      (gain > 0 ? 'Ring landed  ' : 'Ring slipped off  ') + signed((2 * gain) / env.rings.length),
+      gain > 0 ? '+' + gain + (gain === 1 ? ' ring' : ' rings') : 'Ring slipped off',
     )
-  else if (env.tick >= eventUntil)
+  else if (round.recovery && visible) {
+    eventUntil = env.tick + 1.15 * HZ
+    write('reward-event', 'Breaking a stall')
+  } else if (env.tick >= eventUntil)
     write(
       'reward-event',
       env.count === 0
@@ -325,7 +347,7 @@ function render(dt) {
       : env.count + ' of ' + env.rings.length + ' landed'
     $('arena-result').classList.toggle('win', env.won)
     $('arena-result').replaceChildren(env.won ? 'Tank cleared! +5' : 'Time’s up', message)
-    if (!shared) {
+    if (!shared && round.spec.type !== 'Demo') {
       scores.finished(
         {
           won: env.won,
@@ -371,6 +393,7 @@ function frame(now) {
   while (!round.done && round.env.tick < target) {
     const previous = round.decisions
     round.step()
+    afterStep()
     if (round.lastPress === round.env.tick - 1) {
       jets[round.action] = { tick: round.lastPress, power: round.power }
     }

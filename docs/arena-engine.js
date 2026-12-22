@@ -1,6 +1,7 @@
-import { create, HZ, press, random, step } from './physics.js?v=7'
+import { create, HZ, press, random, step } from './physics.js?v=12'
 import { capacity, MAX_PEGS, shapes, shuffle } from './layout.js?v=7'
-import { delayedPlayer } from './delayed.js?v=8'
+import { delayedPlayer, hybridPlayer } from './delayed.js?v=12'
+import { finish } from './recovery.js?v=12'
 import { decisionReward } from './reward.js'
 
 const timing = { age: 60, motor: 60, gap: 400 }
@@ -10,11 +11,15 @@ const limit = 45 * HZ
 
 // Keep the policy's capture, contact and reward times separate. Rendering
 // may batch multiple physics ticks per frame without affecting decisions.
-export function makeRound(model, spec) {
+export function makeRound(model, spec, { hybrid = true } = {}) {
   const { seed, classic, family, pegs, variable = true } = spec
   const env = create(seed, spec.config ?? (classic ? {} : shuffle(seed, family, pegs)))
-  const choose = delayedPlayer(model, variable)
-  let prior, planned
+  const choose = (hybrid ? hybridPlayer : delayedPlayer)(model, variable)
+  // Forecast work is split by simulated ticks, independent of frame rate.
+  // Three trials on crowded toys, up to five on smaller ones.
+  const trials = env.rings.length >= 6 ? 3 : 5
+  const budget = Math.ceil((delay + trials * period) / delay)
+  let prior, planned, forecast
   const round = {
     env,
     spec,
@@ -23,6 +28,8 @@ export function makeRound(model, spec) {
     delta: 0,
     decisions: 0,
     presses: 0,
+    recoveries: 0,
+    recovery: false,
     action: 'wait',
     power: 0,
     lastPress: -Infinity,
@@ -31,11 +38,17 @@ export function makeRound(model, spec) {
       const phase = env.tick % period
       if (phase === 0) {
         prior = env.count / env.rings.length
-        planned = choose(env, timing)
+        if (hybrid) forecast = choose.plan(env, timing)
+        else planned = choose(env, timing)
+      }
+      if (forecast) {
+        planned = finish(forecast, phase === delay ? Infinity : budget)
+        if (planned !== undefined) forecast = null
       }
       if (phase === delay) {
         round.power = 0
         round.action = 'wait'
+        round.recovery = false
         if (
           planned &&
           env.tick - round.lastPress >= HZ / 5 &&
@@ -43,12 +56,15 @@ export function makeRound(model, spec) {
         ) {
           round.lastPress = env.tick
           round.presses++
+          round.recovery = !!planned.recovery
+          if (round.recovery) round.recoveries++
           round.power = planned.power
           round.action = planned.side === 0 ? 'left' : 'right'
         }
       }
       step(env)
       round.done = env.won || env.tick >= limit
+      if (round.done && forecast) planned = finish(forecast)
       if (round.done || env.tick % period === 0) {
         round.delta = decisionReward(prior, env.count / env.rings.length, planned, env.won)
         round.reward += round.delta

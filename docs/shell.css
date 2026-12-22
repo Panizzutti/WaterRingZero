@@ -1,0 +1,202 @@
+/* Frame, crystal and pumps share a fixed projection even in portrait broadcasts. */
+#arena[data-tier] .rink {
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--metal) 24%, #072338),
+    transparent 72%
+  );
+  border-color: transparent;
+  overflow: visible;
+}
+#arena .arena-glass,
+.design-preview,
+#seal[data-shell] {
+  isolation: isolate;
+  position: relative;
+  aspect-ratio: 160/134;
+  overflow: visible;
+  filter: drop-shadow(0.18rem 0.6rem 0.5rem #0005);
+}
+#arena .arena-glass {
+  width: 103%;
+  justify-self: center;
+}
+#arena .arena-center {
+  margin: 1cqw 0;
+}
+#seal[data-shell] {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+#seal[data-shell] #tank,
+#arena-tank,
+#design-tank {
+  position: absolute;
+  right: auto;
+  bottom: auto;
+  isolation: isolate;
+  background-position: center bottom;
+}
+#arena-tank,
+#design-tank {
+  background-image: url(assets/spring.jpg);
+  background-repeat: no-repeat;
+  background-size: 100% var(--water-height, 112%);
+}
+#stage[data-scene='spring'] #tank {
+  background-position: center bottom;
+}
+#arena-tank:after,
+#design-tank:after,
+#seal[data-shell] #tank:after {
+  display: none;
+}
+.mould,
+.lens,
+.cap {
+  position: absolute;
+  pointer-events: none;
+}
+.mould {
+  z-index: -1;
+}
+.lens {
+  z-index: 1;
+}
+.cap {
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow:
+    0 0.06em 0.1em #fffffcb8,
+    0 -0.06em 0.08em #0005;
+  background: linear-gradient(145deg, #160f0b, #040c10 52%, #fbf8de8f);
+}
+.cap:before,
+.cap:after {
+  content: '';
+  position: absolute;
+  border-radius: inherit;
+  transition: transform 90ms;
+}
+.cap:before {
+  inset: 5% 6% 8%;
+  background:
+    radial-gradient(ellipse at 42% 26%, #fff5, transparent 58%, #23030067 94%),
+    radial-gradient(ellipse at 43% 16%, #fff8, transparent 30%), var(--ink);
+  box-shadow:
+    inset 0 0.11em 0.13em #fff7,
+    inset 0 -0.16em 0.18em #4306005c,
+    0 0.13em 0.08em #210601a6;
+}
+.cap:after {
+  inset: 10% 27% 68% 21%;
+  background: linear-gradient(#fff9, transparent);
+  transform: rotate(-21deg);
+}
+.cap.pushed:before,
+.cap.pushed:after {
+  transform: translateY(4%) scale(0.91);
+}
+.cap.pushed:before {
+  box-shadow:
+    inset 0 0.16em 0.2em #120500ab,
+    0 0 0.24em var(--ink);
+}
+#seal .cap {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+[data-shell='pocket'] .cap {
+  border-radius: 29%;
+}
+#toy:has([data-shell]) {
+  background: none;
+  box-shadow: none;
+}
+#toy:has([data-shell]) header,
+#toy:has([data-shell]) .controls {
+  background: linear-gradient(153deg, #fffef2, #eee8d4);
+  border-radius: 6cqw;
+  box-shadow:
+    inset 0 0.5cqw 0.35cqw white,
+    0 0.6cqw 0.6cqw #72694c,
+    0 1.2cqw 2.5cqw #05385237;
+}
+#toy:has([data-shell]) header {
+  padding: 0 2cqw;
+}
+#toy:has([data-shell]) #seal {
+  transform: scale(0.94);
+}
+#toy:has([data-shell]) .hud {
+  top: 2cqw;
+  left: 0;
+  right: 0;
+  justify-content: space-between;
+  transform: none;
+  width: auto;
+}
+#toy:has([data-shell]) .hud div {
+  font-size: 3.1cqw;
+}
+#toy:has([data-shell]) .hud > div {
+  background: #052d4b;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #toy:has([data-shell]) .controls {
+    background: none;
+    box-shadow: none;
+  }
+}
+
+#try-toys {
+  display: flex;
+  gap: 0.45em;
+  margin-top: 0.85em;
+}
+#try-toys button {
+  background: #d6e8e8;
+  flex: 1;
+  border-radius: 20px;
+  min-height: 40px;
+  font: 16px Barlow;
+}
+#try-toys button:hover {
+  background: #9befdc;
+}
+#try-toys + p {
+  font: 14px Barlow;
+  margin: 0.5em 0 1.15em;
+}
+[data-shell='console'] .cap:after {
+  inset: 10%;
+  background: linear-gradient(170deg, #fffc, #fff4 25%, #0001 68%, #0004);
+  clip-path: polygon(
+    35% 0,
+    65% 0,
+    65% 35%,
+    100% 35%,
+    100% 65%,
+    65% 65%,
+    65% 100%,
+    35% 100%,
+    35% 65%,
+    0 65%,
+    0 35%,
+    35% 35%
+  );
+  transform: none;
+}
+[data-shell='console'] .cap:last-child:after {
+  inset: 17%;
+  clip-path: none;
+  background:
+    radial-gradient(circle at 50% 20%, #0715383d 16%, #fff8 18%, transparent 22%),
+    radial-gradient(circle at 50% 80%, #0715383d 16%, #fff8 18%, transparent 22%),
+    radial-gradient(circle at 20% 50%, #0715383d 16%, #fff8 18%, transparent 22%),
+    radial-gradient(circle at 80% 50%, #0715383d 16%, #fff8 18%, transparent 22%);
+}

@@ -1,4 +1,4 @@
-import { create } from './physics.js?v=7'
+import { create } from './physics.js?v=12'
 import { capacity, shapes, shuffle } from './layout.js?v=7'
 
 // Only the seed and four bounded controls cross the network. All collision

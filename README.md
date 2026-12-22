@@ -1,10 +1,14 @@
 # WaterRingZero
 
-[**Play in your browser**](https://panizzutti.github.io/WaterRingZero/) · [Watch the arena](https://panizzutti.github.io/WaterRingZero/?v=11#arena) · [How the project works](https://panizzutti.github.io/WaterRingZero/?v=11#project) · [Wide side-jet demo](https://panizzutti.github.io/WaterRingZero/?v=11&toy=wide) · [Test a real toy](#camera-test) · [Physics](#physics) · [Training and results](#training-and-results) · [Robot interface](#robot-interface)
+[**Play in your browser**](https://panizzutti.github.io/WaterRingZero/) · [Watch the arena](https://panizzutti.github.io/WaterRingZero/?v=12.1#arena) · [How the project works](https://panizzutti.github.io/WaterRingZero/?v=12.1#project) · [Wide side-jet demo](https://panizzutti.github.io/WaterRingZero/?v=12.1&toy=wide) · [Test a real toy](#camera-test) · [Physics](#physics) · [Training and results](#training-and-results) · [Robot interface](#robot-interface)
 
-The [single-page site](https://panizzutti.github.io/WaterRingZero/?v=11) includes the playable game, an interactive explanation, [training history](https://panizzutti.github.io/WaterRingZero/?v=11#learning) and [camera tool](https://panizzutti.github.io/WaterRingZero/?v=11#camera). Scroll back to resume the same game.
+The [single-page site](https://panizzutti.github.io/WaterRingZero/?v=12.1) includes the playable game, an interactive explanation, [training history](https://panizzutti.github.io/WaterRingZero/?v=12.1#learning) and [camera tool](https://panizzutti.github.io/WaterRingZero/?v=12.1#camera). Scroll back to resume the same game.
 
-Try [one peg](https://panizzutti.github.io/WaterRingZero/?v=11&pegs=1), [three pegs](https://panizzutti.github.io/WaterRingZero/?v=11&pegs=3) or [five pegs](https://panizzutti.github.io/WaterRingZero/?v=11&pegs=5). Classic starts with two pumps, six rings and two pegs. Distribute all rings across any of the available pegs. Empty pegs are allowed. The rings have to stay threaded together for half a second. A strong jet can knock a ring back off.
+**Toy demos** · [Flying Fish](https://panizzutti.github.io/WaterRingZero/?v=12.1&toy=fish#arena) · [Pocket Arcade](https://panizzutti.github.io/WaterRingZero/?v=12.1&toy=console#arena) · [Ring Hotline](https://panizzutti.github.io/WaterRingZero/?v=12.1&toy=phone#arena) · [Walnut Cove](https://panizzutti.github.io/WaterRingZero/?v=12.1&toy=wood#arena)
+
+These links open selected demonstration rounds outside the arena totals. Choose Play to control the same layout. The palette switches between toys, water and illustrated inserts. On a shaped toy, the two buttons on the case and the larger thumb controls below it operate the same pumps. Shuffle generates a new layout.
+
+Try [one peg](https://panizzutti.github.io/WaterRingZero/?v=12.1&pegs=1), [three pegs](https://panizzutti.github.io/WaterRingZero/?v=12.1&pegs=3) or [five pegs](https://panizzutti.github.io/WaterRingZero/?v=12.1&pegs=5). Classic starts with two pumps, six rings and two pegs. Distribute all rings across any of the available pegs. Empty pegs are allowed. The rings have to stay threaded together for half a second. A strong jet can knock a ring back off.
 
 | Control | Phone | Keyboard |
 | --- | --- | --- |
@@ -13,13 +17,13 @@ Try [one peg](https://panizzutti.github.io/WaterRingZero/?v=11&pegs=1), [three p
 | Variable power | Tap higher for more power or lower for less. The jet fires on contact. | Press a pump for medium power, add ↑ for full or ↓ for gentle |
 | Restart | Circular arrow | R |
 
-Tap the **palette** for [Duck & cover](https://panizzutti.github.io/WaterRingZero/?v=11&scene=duck), [Purrbit](https://panizzutti.github.io/WaterRingZero/?v=11&scene=space), [Sushi on the run](https://panizzutti.github.io/WaterRingZero/?v=11&scene=sushi) or the original reef. Random backgrounds rotate independently of tank shape. A personal photo stays local and lasts for the page session.
+Tap the **palette** for [Duck & cover](https://panizzutti.github.io/WaterRingZero/?v=12.1&scene=duck), [Purrbit](https://panizzutti.github.io/WaterRingZero/?v=12.1&scene=space), [Sushi on the run](https://panizzutti.github.io/WaterRingZero/?v=12.1&scene=sushi) or the original reef. Random backgrounds rotate independently of tank shape. A personal photo stays local and lasts for the page session.
 
 **Tank & tilt** lets you set 2–12 rings where they fit, change pump strength from 70% to 135% and hold the toy at up to 90° on either axis. **Keep this toy on restart** preserves the configuration while resetting the rings. Changing the background leaves the current game intact. Custom physics settings are excluded from Classic best times.
 
 Expand **Position jets & pegs** to place each outlet on the floor or side wall, set its position and direction, and adjust each peg’s position, shelf and tip. Use **Pegs** to choose 1–5 targets, **Mix** to rearrange them, and the numbered tabs to edit each one. The diagram highlights the selected peg. Changing the count can resize the rings and reduce their number to fit.
 
-Use **My toys** in Tank & tilt to save several named configurations in the current browser. Choose one later in the game or [camera test](https://panizzutti.github.io/WaterRingZero/?v=11#camera). **Download robot profile** exports a JSON calibration for the tracked adapter. This is a geometric model of your settings. No images are saved with it. Angles start at vertical and rotate toward the other pump. Turn on **Show water currents** to see samples of the velocity field driving the rings. Rotate a phone sideways to put the buttons beside the glass.
+Use **My toys** in Tank & tilt to save several named configurations in the current browser. Choose one later in the game or [camera test](https://panizzutti.github.io/WaterRingZero/?v=12.1#camera). **Download robot profile** exports a JSON calibration for the tracked adapter. This is a geometric model of your settings. No images are saved with it. Angles start at vertical and rotate toward the other pump. Turn on **Show water currents** to see samples of the velocity field driving the rings. Rotate a phone sideways to put the buttons beside the glass.
 
 **Shuffle** generates a new tank with sloping walls, two independently positioned jets and one to five pegs with randomized spacing and heights. Two and three are twice as likely as each other count. By default, each shuffled restart rolls another layout until you tap **Classic**. The original toy is the default.
 
@@ -27,13 +31,24 @@ Use **My toys** in Tank & tilt to save several named configurations in the curre
 
 ## Watch the arena
 
-The [arena](https://panizzutti.github.io/WaterRingZero/?v=11#arena) runs new exhibitions with the saved PPO player. The game highlights good moves and short streaks. Turn on the speaker for rising chimes. The reward graph follows the current attempt, while the learning curve compares the same validation games over training. The small time and press charts show up to eight recent checks. The bar strip tracks up to 20 completed exhibitions, including defeats.
+The [arena](https://panizzutti.github.io/WaterRingZero/?v=12.1#arena) runs real-time exhibitions with a saved PPO network and short physics forecasts. Each newly settled ring gets a +1 and a chime after the browser allows audio. The speaker remembers your mute setting. The reward graph follows the current attempt, while the learning curve compares the same validation games over training. The small time and press charts show up to eight recent checks. The bar strip tracks up to 20 completed exhibitions, including defeats.
 
 Try **Build a challenge** to pick a tank, pegs, rings, tilt and randomized jets. **Boss tank** picks a crowded, tilted layout from 20 candidates. Regular challenge rounds adapt to earlier losses. Neither a boss request nor a viewer design changes the neural weights. GitHub Pages runs these rounds on your device.
 
 Every exhibition runs at normal speed with variable power. Each pump shows **Boost! 70%** or **Blast! 100%** for up to 1.65 seconds after a stroke. Eight visual tiers range from Plastic to Spinning Monkey. Tap an icon to inspect the record or spend free watch tickets on a boss with that theme. Tiers have distinct artwork and a shared set of physics rules.
 
-For a shared channel with viewer requests, run `npm run arena` and open [Watch](http://127.0.0.1:8174/#arena). The [setup guide](stream/README.md) covers a low-power Linux server, live training updates, the free queue, optional hardware funding and [broadcast view](https://panizzutti.github.io/WaterRingZero/?v=11&broadcast=1).
+The network proposes a stroke every 400 ms. During the simulated camera and motor delay the arena checks whether a final ring can coast into place or a stuck ring can be freed. After 2.4 seconds of little movement it tries to preserve all landed rings. Persistent stalls can trigger a forecast of up to three strokes, risking one or two landed rings. The controller only presses the two pumps. Physically wedged rings can still time out.
+
+Run `node stream/compare.js` for the paired arena comparison. It uses the shipped 53,248-game checkpoint, two starts per combination of ten chamber families and five peg counts, variable power and 120 ms nominal delay. Both players use the updated contact model. The same layouts run with and without access to the simulator for forecasts.
+
+| Player | Clears / 100 | Final rings / 578 | Mean time incl. timeouts | Mean presses |
+| --- | ---: | ---: | ---: | ---: |
+| PPO alone | 11 | 297 | 42.70 s | 47.32 |
+| PPO with forecasts | 17 | 308 | 41.49 s | 46.55 |
+
+This small comparison is separate from PPO validation. Hardware would need camera-based estimates of the hidden 3D state.
+
+For a shared channel with viewer requests, run `npm run arena` and open [Watch](http://127.0.0.1:8174/#arena). The [setup guide](stream/README.md) covers a low-power Linux server, live training updates, the free queue, optional hardware funding and [broadcast view](https://panizzutti.github.io/WaterRingZero/?v=12.1&broadcast=1).
 
 ## Run locally
 
@@ -75,9 +90,9 @@ The reference model represents an upright toy with two bottom jets. [TOMY's bell
 
 [The shared solver](docs/physics.js) evolves each ring's 3D centre, velocity, plane normal and angular velocity. A pump delivers a short pulse to a time-varying combination of two precomputed stream functions. Depth modifies the local flow. Linear and quadratic drag at four rim points produce forces and torques. Gravity acts vertically by default. Set `tilt` in radians when creating an environment to rotate it in the front plane.
 
-The tank walls use analytic ring extents. Contacts with the post, shelf and other rings sample the rim at 20 points. Sequential impulses handle impacts, with a separation constraint for stacked rings. Scoring tests where the peg axis intersects the ring's disc in 3D. A ring in front of a peg does not score merely by overlapping it on screen.
+The tank walls use analytic ring extents. Contacts with the post and shelf use 20 rim samples. Ring pairs use the same samples to locate a nearby arc, refine the closest points on both rim circles and apply impulses at those two points. This includes tilted rings on the same peg. The solver runs up to 20 constraint sweeps per substep, exiting early for loose rings. Scoring tests where the peg axis intersects the ring's disc in 3D. A ring in front of a peg does not score merely by overlapping it on screen.
 
-This is a reduced-order water model. It omits fluid feedback from moving rings, resolved turbulence, air-pocket motion and detailed valve hydraulics. Angular damping, settling torque, a rim speed limit and finite contact iterations are approximations. The model can have small contact penetrations. The real-time clock is tested across refresh rates. Absolute timing and transfer to hardware are still unverified.
+This is a reduced-order water model. A visual surface model conserves the projected area of trapped air and responds to tilt, pressure and flow. Its waves do not feed back into the ring forces. The flow field omits fluid feedback from moving rings, resolved turbulence and detailed valve hydraulics. Angular damping, settling torque, a rim speed limit and finite contact iterations are approximations. The model can have small contact penetrations. The real-time clock is tested across refresh rates. Absolute timing and transfer to hardware are still unverified.
 
 [Shuffled tanks](docs/layout.js) use the same convex polygon for the glass outline, wall contacts and flow deflection. Ten families vary the width, height, cuts and curvature independently of the two buttons. Physical references include [rectangular](https://onlinepartysupplies.com.au/products/assorted-design-dinosaur-handheld-water-ring-game), [rounded](https://alnasser.eg/collections/accessories-toys/products/dinosaur-water-ring-toss-game-1004318558) and [gamepad-style](https://www.kapruka.com/buyonline/dino-water-game-controller-dou/kid/ef_pc_kids0v4625p00041) toys. The generated polygons are experimental variations. Retail case outlines do not establish internal hydraulic geometry.
 
@@ -87,7 +102,7 @@ The shallow Console and Arcade chambers explore wide formats such as [Legami Spa
 
 Shuffle varies 3–12 rings, size, individual peg bases and tips, positions and directions of both jets, gain, pump imbalance and two-axis inclination. The gravitational direction and settling torque change with inclination. The solver assumes static tilt between adjustments and omits the inertia of shaking the toy. All rings in a round share the same dimensions. Peg axes are vertical in the toy frame, depth is uniform and the outline is convex. High tilts and some jet layouts can make the game impossible to finish.
 
-For reproducible trials call `create(ringSeed, shuffle(layoutSeed))`. The [wide demo](https://panizzutti.github.io/WaterRingZero/?v=11&toy=wide) uses `create(10, shuffle(10, 'Console', 2))`. The optional third parameter fixes the peg count. The linked Arcade demonstrations use seed 85 for both layout and ring placement, except the single-peg version which uses seed 5. They are selected examples outside the benchmark. On the wide two-peg demo the current Physics player finishes in 10.7 seconds while the hybrid times out. For a custom chamber, supply `chamber(points)` in the layout field with counterclockwise convex boundaries in the 160 × 134 mm frame. Keep the floor at y = 0. Use `outlet(layout, sideIndex, onWall, fraction, angleDegrees, widthMM)` to intersect each jet with the outline. The [flow model](docs/hydraulics.js) takes the curl of a stream function in the nozzle frame on a 2 mm grid and blends two circulation patterns with pressure. Rings sample this field at four points and bubbles follow it. The renderer uses depth-tested surfaces, contact shading and lens reflections. It remains a visual approximation.
+For reproducible trials call `create(ringSeed, shuffle(layoutSeed))`. The [wide demo](https://panizzutti.github.io/WaterRingZero/?v=12.1&toy=wide) uses `create(10, shuffle(10, 'Console', 2))`. The optional third parameter fixes the peg count. The linked Arcade demonstrations use seed 85 for both layout and ring placement, except the single-peg version which uses seed 5. They are selected examples outside the benchmark. For a custom chamber, supply `chamber(points)` in the layout field with counterclockwise convex boundaries in the 160 × 134 mm frame. Keep the floor at y = 0. Use `outlet(layout, sideIndex, onWall, fraction, angleDegrees, widthMM)` to intersect each jet with the outline. The [flow model](docs/hydraulics.js) takes the curl of a stream function in the nozzle frame on a 2 mm grid and blends two circulation patterns with pressure. Rings sample this field at four points and bubbles follow it. The renderer uses depth-tested surfaces, contact shading and lens reflections. It remains a visual approximation.
 
 ## Agent comparison
 
@@ -101,6 +116,8 @@ For reproducible trials call `create(ringSeed, shuffle(layoutSeed))`. The [wide 
 Normal decisions are 400 ms apart and recovery strokes 250 ms apart. A wall-clock check enforces at least 200 ms between any two agent presses. The game runs planning in a worker while the main thread continues at 180 physics ticks per second. A slow device can miss a planned deadline.
 
 ## Training and results
+
+The training and validation numbers below were measured before the revised stacked-ring solver. For results on the current solver, see the paired arena comparison above. Use a fresh run directory for training with changed physics.
 
 The [simulation teacher](rl/teacher-wide.js) ran 2,048 trajectories with up to nine decisions each. It varied the ten hull families, both pumps, ring and peg geometry, tilt, drag, net gravity, position noise and observation latency. Some training rounds reach about ±46° roll and ±34° pitch. The editor allows more extreme conditions than the training distribution.
 
@@ -132,7 +149,7 @@ node rl/benchmark.js
 
 ## Testing camera delay
 
-Try the [interactive timing example](https://panizzutti.github.io/WaterRingZero/?v=11#project) or set **Neural player delay** in **Agent settings**. The game applies a fixed delay to clean positions. The [training and evaluation tools](rl/long/README.md) also simulate noise, missed observations and variable processing and actuator times. The recorded [timing study](rl/results/latency.json) compares the released neural player on the same 1,000 starts in each row.
+Try the [interactive timing example](https://panizzutti.github.io/WaterRingZero/?v=12.1#project) or set **Neural player delay** in **Agent settings**. The game applies a fixed delay to clean positions. The [training and evaluation tools](rl/long/README.md) also simulate noise, missed observations and variable processing and actuator times. The recorded [timing study](rl/results/latency.json) compares the released neural player on the same 1,000 starts in each row.
 
 | Simulated observation | Classic /100 | Floor /300 | Mixed /300 | Side /300 | Total /1,000 | Mean time | Mean strokes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -144,11 +161,11 @@ Time and strokes include 45-second timeouts. The third row averages 120.64 ms of
 
 The PPO experiment trains the entire neural policy for up to one million distinct games. It checks progress on 600 validation games every 2,048 starts and stops after 12 checks without a qualifying improvement. [Run and resume instructions](rl/long/README.md) cover checkpoints, the reward and separate test games.
 
-[Watch the PPO preview with 120 ms delay](https://panizzutti.github.io/WaterRingZero/?v=11&agent=ppo). This is a fixed checkpoint after 53,248 training games. On the [600 validation starts](docs/validation.json) the preview won 157 and averaged 39.74 strokes. The released neural policy won 131 and averaged 45.52 strokes. These games inform checkpoint selection. The final test uses a separate set of starts. Hybrid remains the default. The browser splits the slider delay evenly between frame age and motor travel, rounded to the nearest physics tick.
+[Watch PPO with physics checks and 120 ms delay](https://panizzutti.github.io/WaterRingZero/?v=12.1&agent=ppo). This is a fixed checkpoint after 53,248 training games. On the [600 validation starts](docs/validation.json) the preview won 157 and averaged 39.74 strokes. The released neural policy won 131 and averaged 45.52 strokes. These games inform checkpoint selection. The final test uses a separate set of starts. Hybrid remains the default. The browser splits the slider delay evenly between frame age and motor travel, rounded to the nearest physics tick.
 
 ## Camera test
 
-[Open on a phone](https://panizzutti.github.io/WaterRingZero/?v=11#camera). Capture a straight-on photo, select **Crop** and drag around the water chamber. Yellow circles mark rings and cyan squares mark peg tips. Tap to correct misses or remove false detections. Choose the model and power mode, then **Suggest move**. Take a new image after the stroke. The camera stops on capture, when the preview leaves the screen or when the page is hidden. Images and inference stay in the browser.
+[Open on a phone](https://panizzutti.github.io/WaterRingZero/?v=12.1#camera). Capture a straight-on photo, select **Crop** and drag around the water chamber. Yellow circles mark rings and cyan squares mark peg tips. Tap to correct misses or remove false detections. Choose the model and power mode, then **Suggest move**. Take a new image after the stroke. The camera stops on capture, when the preview leaves the screen or when the page is hidden. Images and inference stay in the browser.
 
 The [visual detector](vision/train.py) learned from 21,600 synthetic crops with 1–5 pegs, independent tip and shelf heights, 2–12 rings and varied backgrounds, pose, overlap, blur, color and lighting. On [256 separate synthetic images](vision/metrics.json), 1,587 of 1,786 rings and 773 of 806 peg tips matched within five pixels. The raw detector returned 1,592 ring and 805 peg predictions. Exact counts were correct on 135 images for rings and 225 for pegs. The browser shows up to five tips. Correct mistakes before using any suggestion.
 

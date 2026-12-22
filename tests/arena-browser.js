@@ -69,6 +69,7 @@ try {
   await first.click('#design-close')
   await first.locator('#arena').evaluate((el) => el.scrollIntoView())
   const second = await open('?broadcast=1&lite=1', 1280, 720)
+  assert.equal(await second.getAttribute('#arena-sound', 'aria-pressed'), 'false')
   assert.equal(await second.evaluate(() => document.body.scrollHeight), 720)
   assert.equal(await second.locator('#arena-water').evaluate((el) => el.width), 480)
   assert.equal(await second.isVisible('#bar'), false)
@@ -104,6 +105,13 @@ try {
   await preview.selectOption('#design-family', 'Diamond')
   await preview.click('#design-go')
   assert.equal(await preview.textContent('#arena-name'), 'Your Diamond')
+  assert.equal(await preview.getAttribute('#arena-sound', 'aria-pressed'), 'true')
+  await preview.click('#arena-sound')
+  assert.equal(await preview.getAttribute('#arena-sound', 'aria-pressed'), 'false')
+  assert.equal(
+    await preview.evaluate(() => localStorage.getItem('WaterRingZero.arenaAudio')),
+    'false',
+  )
   await preview.click('#arena-sound')
   assert.equal(await preview.getAttribute('#arena-sound', 'aria-pressed'), 'true')
   await preview.click('#boss-request')

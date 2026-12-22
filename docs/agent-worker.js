@@ -1,9 +1,9 @@
 import readout from './readout.js?v=7'
-import { planner, neuralPlayer, advance } from './planner.js?v=7'
-import { solve } from './search.js?v=7'
+import { planner, neuralPlayer, advance } from './planner.js?v=12'
+import { solve } from './search.js?v=12'
 import { loadStrategy } from './strategy.js?v=7'
-import { HZ } from './physics.js?v=7'
-import { delayedPlayer, loadActor } from './delayed.js?v=8'
+import { HZ } from './physics.js?v=12'
+import { hybridPlayer, loadActor } from './delayed.js?v=12'
 let model
 let decide,
   plan,
@@ -14,10 +14,7 @@ self.onmessage = async ({
   if (!decide && preview) {
     const response = await fetch(new URL('./ppo.bin?v=10', import.meta.url))
     if (!response.ok) throw Error('PPO preview unavailable')
-    const pick = delayedPlayer(
-      loadActor(new Float32Array(await response.arrayBuffer())),
-      adjustable,
-    )
+    const pick = hybridPlayer(loadActor(new Float32Array(await response.arrayBuffer())), adjustable)
     // The browser models a fixed total delay. Allocate half to motor transit.
     const ms = (lagTicks * 1000) / HZ
     let previous

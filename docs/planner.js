@@ -1,5 +1,5 @@
 import { view, rank } from './strategy.js?v=7'
-import { fork, HZ, press, step, random } from './physics.js?v=7'
+import { fork, HZ, press, step, random } from './physics.js?v=12'
 import { controller, observe } from './policy.js?v=7'
 import fixed from './fixed.js?v=7'
 import variable from './variable.js?v=7'

@@ -1,4 +1,5 @@
-import { W, H, flow } from './physics.js'
+import { W, H, flow } from './physics.js?v=12'
+import { createSurface } from './surface.js?v=12'
 // Small software depth buffer. Sweep a sphere along each torus and post,
 // then shade the visible surface. Works without a GPU or WebGL.
 const params = new URLSearchParams(location.search)
@@ -26,10 +27,18 @@ scratch.height = height
 const ctx = scratch.getContext('2d')
 const pixels = ctx.createImageData(width, height)
 const data = pixels.data
+// Orthographic view from slightly above. The two axes must stay orthogonal
+// so the spherical tube cross sections retain their physical radius.
+const sin = 0.19
+const cos = Math.sqrt(1 - sin * sin)
+export function projectY(y, z = 0) {
+  return H / 2 + (H / 2 - y) * cos + z * sin
+}
+
 function sphere(x, y, z, r, id) {
   const u = x * S,
-    v = (H - 3 - y * 0.955 + z * 0.19) * S,
-    w = (z * 0.982 + y * 0.19) * S,
+    v = projectY(y, z) * S,
+    w = (z * cos + y * sin) * S,
     a = r * S
   for (let j = Math.max(0, Math.ceil(v - a)); j <= Math.min(height - 1, v + a); j++) {
     const rr = a * a - (j - v) ** 2
@@ -40,23 +49,44 @@ function sphere(x, y, z, r, id) {
         h = w + Math.sqrt(rr - (i - u) ** 2)
       if (h > depth[index]) {
         depth[index] = h
-        material[index] = id
+        // Split the shelf lip's two colors at its physical equator.
+        material[index] = id === 9 && (v - j) * cos + (h - w) * sin >= 0 ? 8 : id
       }
     }
   }
 }
+function shelf(x, base, { FOOT, LIP }) {
+  // The collision shape is a disc swept by a ball. Draw the flat top
+  // directly at its true depth, then sweep the ball around the entire rim.
+  const radius = FOOT - LIP
+  const y = base + LIP
+  const u = x * S,
+    v = projectY(y) * S,
+    r = radius * S
+  for (let j = Math.max(0, Math.ceil(v - r * sin)); j <= Math.min(height - 1, v + r * sin); j++) {
+    const z = (j - v) / sin
+    const span = Math.sqrt(Math.max(0, r * r - z * z))
+    const h = z * cos + y * sin * S
+    for (let i = Math.max(0, Math.ceil(u - span)); i <= Math.min(width - 1, u + span); i++) {
+      const index = i + j * width
+      if (h > depth[index]) {
+        depth[index] = h
+        material[index] = 8
+      }
+    }
+  }
+  for (let i = 0; i < 256; i++) {
+    const angle = (i * 2 * Math.PI) / 256
+    sphere(x + radius * Math.cos(angle), base, radius * Math.sin(angle), LIP, 9)
+  }
+}
 function hardware(env) {
   depth.fill(-999)
-  const { PEG } = env.body,
-    k = env.scale
+  const { PEG } = env.body
   for (const { x, base, tip } of env.pegs) {
-    for (let y = base; y <= tip; y += 0.17) sphere(x, y, 0, PEG, 8)
-    // A circular shelf with a contrasting band along the lower edge.
-    for (let i = -48; i <= 48; i++) {
-      const z = Math.sqrt(96 - (i / 5) ** 2)
-      sphere(x + (i / 5) * k, base - k, z * k, 1.9 * k, 9)
-      sphere(x + (i / 5) * k, base + 0.5 * k, z * k, 1.9 * k, 8)
-    }
+    for (let y = base; y < tip; y += 0.17) sphere(x, y, 0, PEG, 8)
+    sphere(x, tip, 0, PEG, 8)
+    shelf(x, base, env.body)
   }
   return [depth.slice(), material.slice()]
 }
@@ -119,6 +149,7 @@ export function renderer(canvas, objectCanvas) {
   }))
   let last = -1,
     previous,
+    surface,
     base
   function bubble(x, y, r) {
     water.beginPath()
@@ -215,6 +246,9 @@ export function renderer(canvas, objectCanvas) {
     water.stroke()
   }
   return (env, dt, currents = false) => {
+    if (env !== previous || surface.roll !== env.tilt || surface.pitch !== env.pitch)
+      surface = createSurface(env)
+    surface.step(dt)
     if (env !== previous || last !== env.tick) {
       if (env !== previous) {
         base = hardware(env)
@@ -231,6 +265,11 @@ export function renderer(canvas, objectCanvas) {
       obj.drawImage(scratch, 0, 0)
     }
     water.clearRect(0, 0, W, H)
+    // Flow, particles and both nozzles are on the chamber's z=0 plane.
+    // Leave the glass border in the coordinates of the CSS clipping polygon.
+    water.save()
+    water.translate(0, projectY(H))
+    water.scale(1, cos)
     for (const p of motes) {
       const f = flow(env, p.x, p.y)
       p.x =
@@ -242,10 +281,13 @@ export function renderer(canvas, objectCanvas) {
               1.6 * Math.sin(p.y * 0.35 + p.r * 8))) %
         W
       p.y = (H + p.y + dt * (f.v * 0.58 + Math.cos(env.tilt) * (2 + 4 * p.r))) % H
+      if (surface.inAir(p.x, p.y)) continue
       if (p.r > 0.5) bubble(p.x, H - p.y, p.r)
       else {
         water.fillStyle = '#d9ffff91'
-        water.fillRect(p.x, H - p.y, 2 * p.r, 2 * p.r)
+        water.beginPath()
+        water.arc(p.x, H - p.y, p.r, 0, 2 * Math.PI)
+        water.fill()
       }
     }
     if (currents) showFlow(env)
@@ -256,9 +298,11 @@ export function renderer(canvas, objectCanvas) {
       p.x += dt * (f.u - 12 * Math.sin(env.tilt))
       p.y += dt * (f.v + 12 * Math.cos(env.tilt))
       p.life -= dt
-      if (p.life <= 0) spray.splice(j, 1)
+      if (p.life <= 0 || surface.inAir(p.x, p.y)) spray.splice(j, 1)
       else bubble(p.x, H - p.y, p.r * Math.min(1, p.life * 6))
     }
+    water.restore()
+    surface.draw(water)
     if (env.layout) {
       water.beginPath()
       for (const [x, y] of env.layout.points) water.lineTo(x, H - y)
