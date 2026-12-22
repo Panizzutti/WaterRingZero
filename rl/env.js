@@ -29,7 +29,7 @@ export function episode(
         tip: span(77, 4),
       }
     : {}
-  const env = create(seed, shuffled ? { ...params, ...shuffle(seed * 7919) } : params)
+  const env = create(seed, shuffled ? { ...params, ...shuffle(seed * 7919, undefined, 2) } : params)
   const policy = weights
     ? controller(weights, rng, { singleStroke })
     : () => [0, 1].map(() => (rng() < prob ? (variable ? 0.35 + 0.65 * rng() : 1) : 0))

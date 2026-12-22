@@ -10,12 +10,12 @@
     />
     <title>Camera test · WaterRingZero</title>
     <link rel="icon" href="icon.svg" />
-    <link rel="stylesheet" href="style.css?v=4" />
-    <link rel="stylesheet" href="camera.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=7" />
+    <link rel="stylesheet" href="camera.css?v=7" />
   </head>
   <body>
     <article>
-      <a href="./?v=4">← WaterRingZero</a>
+      <a href="./?v=7">← WaterRingZero</a>
       <h1>Camera test</h1>
       <p>
         Face the toy straight on. Fill the frame with the water chamber. Images stay on this device.
@@ -35,11 +35,12 @@
           ><button id="pegs" aria-pressed="false">Peg tips</button
           ><button id="restore">Reset</button>
         </div>
-        <p id="guide">Tap to add or remove a ring. Check both peg tips before asking for a move.</p>
+        <div class="row"><select id="calibration" aria-label="Toy profile"><option>Estimate from photo</option></select></div>
+        <p id="guide">Tap to add or remove a ring. Check every peg tip before asking for a move.</p>
         <div class="row">
           <select aria-label="Model" id="selector">
-            <option>Deep model</option>
-            <option>RL policy</option></select
+            <option>1–5 pegs</option><option>Deep · 2 pegs</option>
+            <option>RL · 2 pegs</option></select
           ><select aria-label="Power mode" id="strength">
             <option>Fixed</option>
             <option>Variable</option></select
@@ -49,20 +50,18 @@
       </div>
       <small
         >Experimental. The detector learned from synthetic images. Reflections, overlapping rings
-        and unfamiliar toys can fool it. Check the markers each time. The policy assumes an upright
-        tank and two bottom jets. It never drives motors.</small
+        and unfamiliar toys can fool it. Check the markers each time. The default assumes upright glass and floor jets. Choose a toy saved in Tank &amp; tilt → My toys to supply jet positions, size and angles. It never drives motors.</small
       >
       <details>
         <summary>How the camera models work</summary>
         <p>
-          A convolutional network trained on 14,400 synthetic images locates rings and peg tips. It
-          got the ring count right in 140 of 256 test images. Performance on physical toys is
+          A convolutional network trained on 21,600 synthetic images locates rings and peg tips. It
+          got the peg count right in 225 of 256 synthetic test images and the ring count right in 135. Performance on physical toys is
           unknown.
         </p>
         <p>
-          The deep model learned from 28,382 simulated decisions. It compares waiting and full
-          strokes, adding 70% strokes in Variable mode. The RL policy uses the game’s learned
-          controller with no motion history for a single photo.
+          The first model uses up to five tips and the same neural player as the game. A photo lacks motion history. The older two-peg deep model learned from 28,382 simulated decisions. It compares waiting and full
+          strokes, adding 70% strokes in Variable mode. The older RL policy uses a two-peg controller with no motion history for a single photo.
         </p>
         <a
           href="https://github.com/Panizzutti/WaterRingZero#camera-test"
@@ -72,6 +71,6 @@
         >
       </details>
     </article>
-    <script type="module" src="camera.js?v=4"></script>
+    <script type="module" src="camera.js?v=7"></script>
   </body>
 </html>

@@ -1,23 +1,59 @@
 export default {
   "neural": {
-    "classic": 12,
-    "shuffle": 6,
-    "seconds": 34.53229166666667,
-    "presses": 40.6875,
-    "landed": 0.6344990079365079
+    "classic": 11,
+    "shuffle": 7,
+    "seconds": 37.76064814814815,
+    "presses": 42.5,
+    "landed": 0.5474757495590827,
+    "byCount": [
+      2,
+      3,
+      1,
+      0,
+      1
+    ],
+    "byJet": [
+      6,
+      0,
+      1
+    ]
   },
   "physics": {
-    "classic": 12,
-    "shuffle": 20,
-    "seconds": 21.477662037037035,
-    "presses": 28.0625,
-    "landed": 0.8793402777777778
+    "classic": 11,
+    "shuffle": 33,
+    "seconds": 25.02052469135803,
+    "presses": 32.93055555555556,
+    "landed": 0.8337577160493824,
+    "byCount": [
+      6,
+      5,
+      10,
+      5,
+      7
+    ],
+    "byJet": [
+      16,
+      11,
+      6
+    ]
   },
   "hybrid": {
     "classic": 12,
-    "shuffle": 23,
-    "seconds": 20.389930555555555,
-    "presses": 21.875,
-    "landed": 0.8897569444444445
+    "shuffle": 35,
+    "seconds": 25.04776234567901,
+    "presses": 29.444444444444443,
+    "landed": 0.8479552469135802,
+    "byCount": [
+      4,
+      5,
+      8,
+      10,
+      8
+    ],
+    "byJet": [
+      14,
+      11,
+      10
+    ]
   }
 }

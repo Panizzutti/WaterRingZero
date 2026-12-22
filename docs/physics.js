@@ -1,4 +1,4 @@
-import { velocity } from './hydraulics.js?v=6'
+import { velocity } from './hydraulics.js?v=7'
 // Millimetres, seconds. +y is up, +z points towards the viewer.
 export const W = 160,
   H = 134,
@@ -117,11 +117,11 @@ export function create(
   const rng = random(seed)
   pegs ??= [(W - spacing) / 2, (W + spacing) / 2].map((x) => ({ x, base, tip }))
   if (
-    pegs.length !== 2 ||
+    pegs.length < 1 ||
     !pegs.every((p) => p.x > 0 && p.x < W && p.base > 0 && p.tip > p.base && p.tip < H) ||
-    pegs[0].x >= pegs[1].x
+    pegs.some((p, i) => i > 0 && p.x <= pegs[i - 1].x)
   )
-    throw Error('Two ordered upright pegs required')
+    throw Error('Ordered upright pegs required')
   if (!(scale >= 0.5 && scale <= 1)) throw Error('Unsupported ring size')
   const body = {
     R: R * scale,
@@ -158,13 +158,13 @@ export function create(
     pegs,
     outlets,
     body,
-    split: (pegs[0].x + pegs[1].x) / 2,
-    base: (pegs[0].base + pegs[1].base) / 2,
+    split: (pegs[0].x + pegs.at(-1).x) / 2,
+    base: pegs.reduce((sum, p) => sum + p.base, 0) / pegs.length,
     pitch,
     slopes,
     rings,
     posts: pegs.map((p) => p.x),
-    tip: (pegs[0].tip + pegs[1].tip) / 2,
+    tip: pegs.reduce((sum, p) => sum + p.tip, 0) / pegs.length,
     jets,
     rightJets,
     layout,
@@ -179,7 +179,13 @@ export function create(
     rest: 0,
     won: false,
   }
-  if (layout || count > 6 || pegs.some((p) => p.base !== BASE || p.tip !== TIP)) seedRings(env, rng)
+  if (
+    layout ||
+    pegs.length !== 2 ||
+    count > 6 ||
+    pegs.some((p) => p.base !== BASE || p.tip !== TIP)
+  )
+    seedRings(env, rng)
   return env
 }
 export function press(env, side, power = 1) {
@@ -529,12 +535,18 @@ function solve(env, rings) {
   for (const r of rings) {
     orient(r)
     // The peg must intersect the interior of the ring disc in 3D.
-    const k = r.x < env.split ? 0 : 1,
-      p = env.pegs[k],
-      R = env.body.R,
-      x = env.posts[k] - r.x
-    const y = Math.abs(r.ny) > 1e-6 ? (r.nz * r.z - r.nx * x) / r.ny : Infinity
-    r.peg = x * x + y * y + r.z * r.z < R * R && r.y + y < p.tip && r.y + y > p.base ? k : -1
+    r.peg = -1
+    const R = env.body.R
+    for (let k = 0; k < env.pegs.length; k++) {
+      const p = env.pegs[k],
+        x = p.x - r.x
+      if (Math.abs(x) >= R || Math.abs(r.ny) <= 1e-6) continue
+      const y = (r.nz * r.z - r.nx * x) / r.ny
+      if (x * x + y * y + r.z * r.z < R * R && r.y + y < p.tip && r.y + y > p.base) {
+        r.peg = k
+        break
+      }
+    }
     if (r.peg >= 0) env.count++
   }
 }

@@ -1,7 +1,7 @@
-import readout from './readout.js?v=6'
-import { planner, neuralPlayer, advance } from './planner.js?v=6'
-import { solve } from './search.js?v=6'
-import { loadStrategy } from './strategy.js?v=6'
+import readout from './readout.js?v=7'
+import { planner, neuralPlayer, advance } from './planner.js?v=7'
+import { solve } from './search.js?v=7'
+import { loadStrategy } from './strategy.js?v=7'
 let model
 let decide,
   plan,
@@ -11,7 +11,7 @@ self.onmessage = async ({
 }) => {
   if (!decide) {
     if (!physicsOnly) {
-      const response = await fetch(new URL('./strategy.bin?v=6', import.meta.url))
+      const response = await fetch(new URL('./strategy.bin?v=7', import.meta.url))
       model = loadStrategy(new Float32Array(await response.arrayBuffer()))
     }
     decide = policyOnly

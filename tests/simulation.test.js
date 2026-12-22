@@ -236,8 +236,11 @@ test('all chamber families fit their rings and two jets, with variable inclinati
         if (q.side) assert(q.y > 0 && q.x === b[i])
         else assert(q.y === 0 && q.x > b[0] && q.x < b[1])
       }
-      assert(e.pegs[0].base !== e.pegs[1].base)
-      assert(e.pegs[0].tip !== e.pegs[1].tip)
+      for (let j = 1; j < e.pegs.length; j++) {
+        assert(e.pegs[j - 1].base !== e.pegs[j].base)
+        assert(e.pegs[j - 1].tip !== e.pegs[j].tip)
+        assert(e.pegs[j].x - e.pegs[j - 1].x >= 26 * e.scale)
+      }
       assert(capacity(e.pegs, e.scale) >= e.rings.length)
       for (const p of e.pegs) {
         const [left, right] = bounds(e.layout, p.base)
@@ -300,7 +303,7 @@ test('independent pin tips and shelves determine threading in the same frame', (
     [-1, 1],
   )
 })
-test('randomized wide and skewed tanks fit both pegs and have enough stack height', () => {
+test('randomized wide and skewed tanks fit all pegs and have enough stack height', () => {
   for (const family of shapes)
     for (let seed = 1; seed <= 2000; seed++) {
       const c = shuffle(seed, family)
@@ -324,33 +327,39 @@ import { neuralPlayer } from '../docs/planner.js'
 import { loadStrategy, view, inputs } from '../docs/strategy.js'
 test('calibrated ring tracks alone reproduce the web neural player', () => {
   const model = loadStrategy(new Float32Array(readFileSync('docs/strategy.bin').buffer))
-  for (const variable of [false, true]) {
-    const c = shuffle(10, 'Console')
-    const pick = tracked({ ...c, points: c.layout.points }, variable ? 'variable' : 'fixed')
-    const decide = neuralPlayer(variable, model, readout)
-    const e = create(10, c)
-    for (let t = 0; t < 6000; t += 400) {
-      const f = { t, tilt: e.tilt, pitch: e.pitch, rings: e.rings.map((r) => [r.x, r.y]).reverse() }
-      const a = decide(e)
-      assert.deepEqual(pick(f), {
-        t,
-        left: a?.side === 0 ? a.power : 0,
-        right: a?.side === 1 ? a.power : 0,
-      })
-      assert.equal(pick({ ...f, t: t + 190 }).reason, 'early or out of order')
-      assert.equal(pick({ ...f, t: t + 400, rings: [] }).reason, 'invalid tracks')
-      assert.equal(inputs(view(e)).length, 113)
-      advance(e, a, 72)
+  for (let n = 1; n <= 5; n++)
+    for (const variable of [false, true]) {
+      const c = shuffle(10, 'Console', n)
+      const pick = tracked({ ...c, points: c.layout.points }, variable ? 'variable' : 'fixed')
+      const decide = neuralPlayer(variable, model, readout)
+      const e = create(10, c)
+      for (let t = 0; t < 6000 && !e.won; t += 400) {
+        const f = {
+          t,
+          tilt: e.tilt,
+          pitch: e.pitch,
+          rings: e.rings.map((r) => [r.x, r.y]).reverse(),
+        }
+        const a = decide(e)
+        assert.deepEqual(pick(f), {
+          t,
+          left: a?.side === 0 ? a.power : 0,
+          right: a?.side === 1 ? a.power : 0,
+        })
+        assert.equal(pick({ ...f, t: t + 190 }).reason, 'early or out of order')
+        assert.equal(pick({ ...f, t: t + 400, rings: [] }).reason, 'invalid tracks')
+        assert.equal(inputs(view(e)).length, 144)
+        advance(e, a, 72)
+      }
+      assert.equal(pick({ complete: true }).reason, 'complete')
+      assert.equal(pick({ t: 6200 }).reason, 'complete')
     }
-    assert.equal(pick({ complete: true }).reason, 'complete')
-    assert.equal(pick({ t: 6200 }).reason, 'complete')
-  }
 })
 
 test('after three waits the neural agent can choose either pump', () => {
   for (const wanted of [0, 1]) {
     const model = [
-      { weight: Array.from({ length: 5 }, () => Array(113).fill(0)), bias: [10, 0, 0, 0, 0] },
+      { weight: Array.from({ length: 5 }, () => Array(144).fill(0)), bias: [10, 0, 0, 0, 0] },
     ]
     model[0].bias[1 + wanted] = model[0].bias[2 - wanted] = 1
     // A negative bias on the other side comes from the projected tilt.
@@ -361,4 +370,48 @@ test('after three waits the neural agent can choose either pump', () => {
     for (let i = 0; i < 3; i++) assert.equal(player(env), null)
     assert.equal(player(env).side, wanted)
   }
+})
+
+import { photoProjection } from '../docs/projection.js'
+test('the first, middle and last pegs can all hold and score independent rings', () => {
+  const counts = new Set()
+  for (let k = 1; k <= 256; k++) counts.add(shuffle(k).pegs.length)
+  assert.deepEqual([...counts].sort(), [1, 2, 3, 4, 5])
+  for (let n = 1; n <= 5; n++) {
+    const c = shuffle(40, 'Arcade', n)
+    const e = create(1, { ...c, count: n, tilt: 0, pitch: 0 })
+    for (const [i, p] of e.pegs.entries()) {
+      const r = e.rings[i]
+      Object.assign(r, { x: p.x, y: p.base + 6 * e.scale, z: 0, nx: 0, ny: 1, nz: 0 })
+      orient(r)
+    }
+    run(e, HZ / 2)
+    assert.equal(e.pumps.length, 2)
+    assert.equal(e.count, n)
+    assert(e.won)
+    assert.deepEqual(
+      e.rings.map((r) => r.peg),
+      Array.from({ length: n }, (_, i) => i),
+    )
+  }
+})
+test('every tip is encoded and calibrated camera coordinates match the front view', () => {
+  const c = shuffle(56, 'Console', 5)
+  const e = create(12, c)
+  const h = c.layout.height
+  const xs = c.layout.points.map((p) => p[0]),
+    left = Math.min(...xs),
+    span = Math.max(...xs) - left
+  const toImage = (x, y) => ({ x: (x - left) / span, y: 1 - y / h })
+  const tips = c.pegs.map((p) => toImage(p.x, p.tip)).reverse()
+  const rings = e.rings.map((r) => toImage(r.x, r.y))
+  const f = view(photoProjection(rings, tips, span / h, c))
+  for (const flip of [false, true]) {
+    const want = inputs(view(e), flip)
+    assert(inputs(f, flip).every((x, i) => Math.abs(x - want[i]) < 1e-8))
+  }
+  const before = inputs(f)
+  tips[2].y += 0.03
+  assert.notDeepEqual(inputs(view(photoProjection(rings, tips, span / h, c))), before)
+  assert.throws(() => photoProjection(rings, tips.slice(0, 4), span / h, c), /5 pegs/)
 })

@@ -1,5 +1,5 @@
 import readout from '../docs/readout.js'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { shuffle, shapes } from '../docs/layout.js'
 import { create, HZ } from '../docs/physics.js'
 import { loadStrategy } from '../docs/strategy.js'
@@ -7,29 +7,35 @@ import { advance, nextDecision, planner, neuralPlayer } from '../docs/planner.js
 
 const split = Number(process.argv[2])
 const modes = ['neural', 'physics', 'hybrid']
-const file = (i) => '.local/bench-' + i + '.json'
+const file = (mode, i) => '.local/bench7-' + mode + '-' + i + '.json'
 if (Number.isInteger(split)) {
-  const model = loadStrategy(new Float32Array(readFileSync('docs/strategy.bin').buffer))
-  const logs = []
-  for (let k = split; k < 24; k += 4) {
-    const seed = 1973127 + k
-    // Six independent toys per hydraulic arrangement. Cover all hulls.
-    const type = ['Classic', 'Floor', 'Mixed', 'Side'][Math.floor(k / 6)]
-    let c = {}
-    if (k >= 6) {
-      const family = shapes[(k - 6) % shapes.length]
-      let n = seed
-      do {
-        c = shuffle(++n, family)
-      } while (c.outlets.filter((o) => o.side).length !== Math.floor(k / 6) - 1)
-    }
-    for (const variable of [false, true])
-      for (const mode of modes) {
+  mkdirSync('.local', { recursive: true })
+  const run = process.argv[3] ? [process.argv[3]] : modes
+  for (const mode of run) {
+    if (!modes.includes(mode)) throw Error('Unknown agent')
+    const model =
+      mode === 'physics'
+        ? null
+        : loadStrategy(new Float32Array(readFileSync('docs/strategy.bin').buffer))
+    const logs = []
+    for (let k = split; k < 36; k += 4) {
+      const seed = 3740130 + k
+      const targets = Math.floor(k / 6)
+      const type = targets ? ['Floor', 'Mixed', 'Side'][k % 3] : 'Classic'
+      let c = {}
+      if (targets) {
+        const family = shapes[(k - 6) % shapes.length]
+        let n = seed * 100
+        do {
+          c = shuffle(++n, family, targets)
+        } while (c.outlets.filter((o) => o.side).length !== k % 3)
+      }
+      for (const variable of [false, true]) {
         const e = create(seed, c)
         const decide =
           mode === 'neural'
             ? neuralPlayer(variable, model, readout)
-            : planner(variable, seed, mode === 'hybrid' ? model : null)
+            : planner(variable, seed, model)
         let strokes = 0,
           peak = 0
         while (!e.won && e.tick < 45 * HZ) {
@@ -42,6 +48,7 @@ if (Number.isInteger(split)) {
           seed,
           layout: c.layout?.seed ?? null,
           name: c.layout?.name ?? 'Classic',
+          pegs: e.pegs.length,
           type,
           variable,
           mode,
@@ -54,21 +61,27 @@ if (Number.isInteger(split)) {
         })
         console.log(k, variable, mode, strokes, e.count, e.rings.length, e.won)
       }
+    }
+    writeFileSync(file(mode, split), JSON.stringify(logs))
   }
-  writeFileSync(file(split), JSON.stringify(logs))
 } else {
-  const all = [0, 1, 2, 3].flatMap((i) => JSON.parse(readFileSync(file(i))))
+  const all = modes.flatMap((mode) =>
+    [0, 1, 2, 3].flatMap((i) => JSON.parse(readFileSync(file(mode, i)))),
+  )
   const results = {}
   for (const mode of modes) {
     const rows = all.filter((r) => r.mode === mode)
+    if (rows.length !== 72) throw Error('Incomplete benchmark')
     const avg = (f) => rows.reduce((v, r) => v + f(r), 0) / rows.length
-    const wins = (classic) => rows.filter((r) => (r.name === 'Classic') === classic && r.won).length
+    const wins = (f) => rows.filter((r) => f(r) && r.won).length
     results[mode] = {
-      classic: wins(true),
-      shuffle: wins(false),
+      classic: wins((r) => !r.layout),
+      shuffle: wins((r) => r.layout),
       seconds: avg((r) => r.seconds),
       presses: avg((r) => r.strokes),
       landed: avg((r) => r.landed / r.count),
+      byCount: [1, 2, 3, 4, 5].map((n) => wins((r) => r.layout && r.pegs === n)),
+      byJet: ['Floor', 'Mixed', 'Side'].map((t) => wins((r) => r.type === t)),
     }
   }
   console.log(results)

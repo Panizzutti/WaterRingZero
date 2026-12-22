@@ -26,7 +26,7 @@ function utility(e) {
 }
 for (let j = 0; j < 512; j++) {
   const seed = 610000 + split * 512 + j
-  const config = j % 2 ? shuffle(seed * 7919) : {}
+  const config = j % 2 ? shuffle(seed * 7919, undefined, 2) : {}
   const e = create(seed, {
     ...config,
     gain: 0.9 + 0.2 * rand(),

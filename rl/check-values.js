@@ -9,7 +9,7 @@ const rows = []
 for (let j = 0; j < 256; j++) {
   const seed = 800000 + j,
     variable = j % 4 >= 2
-  const e = create(seed, j % 2 ? shuffle(seed * 7919) : {})
+  const e = create(seed, j % 2 ? shuffle(seed * 7919, undefined, 2) : {})
   const t = Math.floor(rng() * 1200)
   for (let i = 0; i < t; i++) {
     if (i % 72 === 0 && i < t - 36) press(e, Number(rng() < 0.5))

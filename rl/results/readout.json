@@ -10,94 +10,94 @@
   "training": [
     {
       "generation": 0,
-      "reward": -14.408740079365081,
+      "reward": -12.98995287698413,
       "wins": 4,
-      "seconds": 19.062152777777776,
-      "presses": 25.6875
+      "seconds": 19.15746527777778,
+      "presses": 25.9375
     },
     {
       "generation": 1,
-      "reward": -13.425324900793651,
+      "reward": -13.280062003968258,
       "wins": 4,
-      "seconds": 18.91684027777778,
-      "presses": 24.4375
+      "seconds": 18.96753472222222,
+      "presses": 23.28125
     },
     {
       "generation": 2,
-      "reward": -12.341808035714287,
-      "wins": 5,
-      "seconds": 18.774479166666666,
-      "presses": 23.4375
+      "reward": -12.249079861111113,
+      "wins": 6,
+      "seconds": 18.38628472222222,
+      "presses": 22.84375
     },
     {
       "generation": 3,
-      "reward": -13.396698908730158,
+      "reward": -13.907666170634922,
       "wins": 4,
-      "seconds": 18.578993055555557,
-      "presses": 25.6875
+      "seconds": 18.969618055555554,
+      "presses": 24.53125
     },
     {
       "generation": 4,
-      "reward": -14.038330853174603,
+      "reward": -14.259136904761908,
       "wins": 4,
-      "seconds": 18.564756944444444,
-      "presses": 26.53125
+      "seconds": 19.172916666666666,
+      "presses": 25.28125
     },
     {
       "generation": 5,
-      "reward": -13.833777281746032,
-      "wins": 4,
-      "seconds": 18.51267361111111,
-      "presses": 26.625
+      "reward": -13.586934523809525,
+      "wins": 3,
+      "seconds": 19.2,
+      "presses": 24.84375
     },
     {
       "generation": 6,
-      "reward": -14.262879464285716,
+      "reward": -13.721540178571429,
       "wins": 3,
-      "seconds": 18.959895833333334,
-      "presses": 28.6875
+      "seconds": 19.0609375,
+      "presses": 25.1875
     },
     {
       "generation": 7,
-      "reward": -14.568085317460316,
-      "wins": 4,
-      "seconds": 18.53611111111111,
-      "presses": 28.1875
+      "reward": -14.179020337301587,
+      "wins": 3,
+      "seconds": 19.142534722222223,
+      "presses": 28.0625
     },
     {
       "generation": 8,
-      "reward": -14.688306051587304,
-      "wins": 4,
-      "seconds": 18.64357638888889,
-      "presses": 29.0625
+      "reward": -13.969868551587302,
+      "wins": 3,
+      "seconds": 19.38003472222222,
+      "presses": 29.09375
     },
     {
       "generation": 9,
-      "reward": -15.008494543650794,
+      "reward": -13.611465773809524,
       "wins": 4,
-      "seconds": 18.94184027777778,
-      "presses": 28.75
+      "seconds": 19.1234375,
+      "presses": 28.875
     },
     {
       "generation": 10,
-      "reward": -14.6588814484127,
+      "reward": -13.641123511904762,
       "wins": 4,
-      "seconds": 18.94184027777778,
-      "presses": 29
+      "seconds": 19.1234375,
+      "presses": 28.5625
     },
     {
       "generation": 11,
-      "reward": -14.231488095238095,
+      "reward": -13.66825892857143,
       "wins": 4,
-      "seconds": 18.56875,
-      "presses": 29.21875
+      "seconds": 19.130208333333332,
+      "presses": 28.5
     },
     {
       "generation": 12,
-      "reward": -13.433501984126982,
-      "wins": 5,
-      "seconds": 18.37152777777778,
-      "presses": 30.71875
+      "reward": -12.98170634920635,
+      "wins": 4,
+      "seconds": 19.02222222222222,
+      "presses": 28
     }
   ]
 }

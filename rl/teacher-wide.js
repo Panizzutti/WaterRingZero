@@ -72,7 +72,7 @@ for (let j = 0; j < 512; j++) {
     move(e, rand() < 0.13 ? Math.floor(rand() * limit) : best)
     advance(e, 72 - latency)
   }
-  if (j % 64 === 63) console.log(split, j + 1, rows.length / 236)
+  if (j % 64 === 63) console.log(split, j + 1, rows.length / 298)
 }
 mkdirSync('.local', { recursive: true })
 writeFileSync('.local/wide-' + split + '.bin', new Float32Array(rows))

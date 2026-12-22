@@ -1,3 +1,8 @@
+import { photoProjection } from './projection.js?v=7'
+import { listToys } from './profiles.js?v=7'
+import { neuralPlayer } from './planner.js?v=7'
+import { loadStrategy } from './strategy.js?v=7'
+import readout from './readout.js?v=7'
 import { detector, peaks } from './detect.js?v=4'
 import { loadValues, predictMove } from './features.js?v=4'
 import { controller } from './policy.js?v=4'
@@ -78,7 +83,7 @@ async function scan() {
   status.textContent = 'Looking for rings and peg tips…'
   try {
     if (!model) {
-      const res = await fetch('detector.bin?v=4')
+      const res = await fetch('detector.bin?v=7')
       if (!res.ok) throw Error()
       model = detector(new Float32Array(await res.arrayBuffer()))
     }
@@ -97,7 +102,7 @@ async function scan() {
       }
     const map = model(rgb)
     rings = peaks(map, 0)
-    posts = peaks(map, 1).slice(0, 2)
+    posts = peaks(map, 1).slice(0, 5)
     show()
   } catch {
     status.textContent = 'Detector unavailable. Tap to mark rings and peg tips.'
@@ -219,35 +224,66 @@ view.onpointerup = (e) => {
   const distance = (q) => Math.hypot((q.x - p.x) * view.width, (q.y - p.y) * view.height)
   list.sort((a, b) => distance(a) - distance(b))
   if (list.length && distance(list[0]) < 21) list.shift()
-  else if (list !== posts || list.length < 2) list.push(p)
+  else if (list !== posts || list.length < 5) list.push(p)
   else {
     status.textContent = 'Tap a cyan square to remove it first.'
     return
   }
   show()
 }
-let values
+let values, network
+let suggestion = 0
+const profiles = listToys($('#calibration'))
+$('#calibration').onchange = () => {
+  suggestion++
+  $('#selector').selectedIndex = 0
+  $('#action').textContent = ''
+}
 $('#strength').onchange = $('#selector').onchange = () => {
+  suggestion++
+  if ($('#selector').selectedIndex !== 0) $('#calibration').selectedIndex = 0
   $('#action').textContent = ''
 }
 $('#move').onclick = async () => {
+  const version = ++suggestion
   const id = revision
   const text = $('#action')
+  const adjustable = $('#strength').selectedIndex === 1
+  if ($('#selector').selectedIndex === 0) {
+    try {
+      const data = photoProjection(
+        rings,
+        posts,
+        view.width / view.height,
+        profiles[$('#calibration').selectedIndex - 1]?.config,
+      )
+      network ??= loadStrategy(
+        new Float32Array(await (await fetch('strategy.bin?v=7')).arrayBuffer()),
+      )
+      if (version !== suggestion || id !== revision) return
+      const a = neuralPlayer(adjustable, network, readout)(data)
+      text.textContent = a
+        ? (a.side ? 'Right' : 'Left') + ' · ' + Math.round(a.power * 100) + '% power'
+        : 'Wait and check again'
+    } catch (error) {
+      text.textContent = error.message
+    }
+    return
+  }
   if (posts.length !== 2 || !rings.length) {
-    text.textContent = 'Mark both tips and the rings first.'
+    text.textContent = 'Choose the 1–5 pegs model or mark two tips and the rings.'
     return
   }
   posts.sort((a, b) => a.x - b.x)
-  const adjustable = $('#strength').selectedIndex === 1
   const obs = {
     rings: rings.map((p) => ({ x: p.x, y: 1 - p.y })),
     posts: posts.map((p) => p.x),
     tip: 1 - (posts[0].y + posts[1].y) / 2,
   }
-  if ($('#selector').selectedIndex === 0) {
+  if ($('#selector').selectedIndex === 1) {
     try {
       values ??= loadValues(new Float32Array(await (await fetch('values.bin?v=4')).arrayBuffer()))
-      if (id !== revision) return
+      if (version !== suggestion || id !== revision) return
       const { action } = predictMove(values, obs, adjustable)
       text.textContent = action
         ? (action % 2 ? 'Left' : 'Right') + ' · ' + (action > 2 ? 70 : 100) + '% power'

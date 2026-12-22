@@ -1,10 +1,11 @@
-import { prepareEditor, edit, edited, check } from './editor.js?v=6'
+import { listToys, saveToy } from './profiles.js?v=7'
+import { prepareEditor, edit, edited, check } from './editor.js?v=7'
 import { scenes } from './scenes.js?v=5'
 import { create, press, step, orient, HZ, W, H } from './physics.js'
 import { renderer } from './render.js'
-import { shuffle, shapes } from './layout.js?v=6'
-import { nextDecision } from './planner.js?v=6'
-import results from './general.js?v=6'
+import { shuffle, shapes, arrange } from './layout.js?v=7'
+import { nextDecision } from './planner.js?v=7'
+import results from './general.js?v=7'
 import { makeClock } from './clock.js'
 
 const $ = (s) => document.querySelector(s)
@@ -93,7 +94,10 @@ function hint() {
     ? (policyOnly ? 'Policy only' : 'Agent playing') + ' · Tap a pump to take over.'
     : mode
       ? 'Tap higher for a stronger jet, lower for a gentler one.'
-      : 'Tap the pumps to land all ' + env.rings.length + ' rings on the pegs.'
+      : 'Tap the pumps to land all ' +
+        env.rings.length +
+        ' rings on ' +
+        (env.pegs.length === 1 ? 'the peg.' : env.pegs.length + ' pegs.')
   agent.ariaPressed = String(!!bot)
   $('#agent span').textContent = bot ? 'Stop agent' : 'Watch agent'
   modes.forEach((b, i) => (b.ariaPressed = String(i === mode)))
@@ -378,12 +382,14 @@ for (const [label, key] of [
   ['Physics', 'physics'],
   ['Hybrid', 'hybrid'],
 ]) {
+  const detail = $('#counts').insertRow()
+  for (const entry of [label, ...results[key].byCount]) detail.insertCell().textContent = entry
   const row = $('#scores').insertRow()
   const { classic, shuffle, seconds, presses } = results[key]
   for (const entry of [
     label,
     classic + '/12',
-    shuffle + '/36',
+    shuffle + '/60',
     seconds.toFixed(1) + ' s',
     presses.toFixed(1),
   ])
@@ -417,7 +423,7 @@ function toggleAgent() {
     clear()
     assisted = true
     agentStart = env.tick
-    bot = new Worker(new URL('./agent-worker.js?v=6', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=7', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       if (data.ms !== undefined) {
         thinking = data.ms / 1000
@@ -446,6 +452,7 @@ const degrees = (x) => Math.round(x / radians)
 const family = $('#family')
 function showTank() {
   const name = env.layout?.name ?? 'Classic'
+  $('#stage').dataset.pegs = env.pegs.length
   $('#options span').textContent =
     env.tilt || env.pitch || env.layout ? name + ' · ' + degrees(env.tilt) + '°' : 'Tank & tilt'
   $('#spec').textContent =
@@ -453,8 +460,8 @@ function showTank() {
     ' · ' +
     env.rings.length +
     ' rings · ' +
-    Math.round(env.posts[1] - env.posts[0]) +
-    ' mm between pegs'
+    env.pegs.length +
+    (env.pegs.length === 1 ? ' peg' : ' pegs')
 }
 for (const name of shapes) family.add(new Option(name, name))
 for (const name of ['Classic', ...shapes]) {
@@ -486,14 +493,20 @@ function angles() {
   for (const key of ['roll', 'pitch']) $('#' + key + 'Value').textContent = $('#' + key).value + '°'
 }
 family.onchange = () => {
+  const n = Number($('#pegCount [aria-pressed=true]')?.textContent ?? 2)
   edit(
-    family.value === (env.layout?.name ?? 'Classic')
+    family.value === (env.layout?.name ?? 'Classic') && n === env.pegs.length
       ? config
       : family.value === 'Classic'
-        ? {}
-        : shuffle(Math.floor(Math.random() * 2 ** 32), family.value),
+        ? n === 2
+          ? {}
+          : arrange({}, n, Math.floor(Math.random() * 2 ** 32))
+        : shuffle(Math.floor(Math.random() * 2 ** 32), family.value, n),
   )
   angles()
+  markFamily()
+}
+function markFamily() {
   ;[...$('#profiles').children].forEach(
     (b, i) => (b.ariaPressed = String(i === family.selectedIndex)),
   )
@@ -504,7 +517,12 @@ $('#options').onclick = () => {
   upright = false
   clear()
   family.value = env.layout?.name ?? 'Classic'
-  family.onchange()
+  edit(config)
+  markFamily()
+  $('#library').open = false
+  $('#nickname').value = ''
+  $('#savedStatus').textContent = ''
+  library = listToys($('#saved'))
   $('#quantity').value = env.rings.length
   $('#force').value = Math.round(env.gain * 100)
   $('#roll').value = degrees(env.tilt)
@@ -520,7 +538,7 @@ $('#upright').onclick = () => {
   $('#roll').value = $('#pitch').value = 0
   angles()
 }
-$('#apply').onclick = () => {
+function applySettings(action = 'play') {
   const next = edited()
   const changed =
     next.layout !== config.layout || next.outlets !== config.outlets || next.pegs !== config.pegs
@@ -529,18 +547,54 @@ $('#apply').onclick = () => {
     ['pitch', 'pitch'],
   ]) {
     const v = Number($('#' + id).value)
-    next[key] = v === degrees(env[key]) && !upright ? env[key] : v * radians
+    const current = next[key] ?? env[key]
+    next[key] = v === degrees(current) && !upright ? current : v * radians
   }
   next.count = Number($('#quantity').value)
   next.gain =
-    Number($('#force').value) === Math.round(env.gain * 100)
-      ? env.gain
+    Number($('#force').value) === Math.round((next.gain ?? env.gain) * 100)
+      ? (next.gain ?? env.gain)
       : Number($('#force').value) / 100
   try {
     check(next, seed)
   } catch (e) {
     $('#problem').textContent = e.message
     $('#problem').scrollIntoView({ block: 'center' })
+    return
+  }
+  if (action === 'export') {
+    const e = create(seed, next)
+    const profile = {
+      points: e.layout?.points,
+      pegs: e.pegs,
+      scale: e.scale,
+      outlets:
+        e.outlets ??
+        [e.jets, W - e.rightJets].map((x) => ({ x, y: 0, angle: 0, width: 14, side: false })),
+      count: e.rings.length,
+      tilt: e.tilt,
+      pitch: e.pitch,
+    }
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(profile, null, 2)], { type: 'application/json' }),
+    )
+    a.download = 'WaterRingZero-' + e.pegs.length + '-pegs.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+    return
+  }
+  if (action === 'save') {
+    try {
+      const name = $('#nickname').value.trim()
+      saveToy(name, next)
+      library = listToys($('#saved'))
+      $('#saved').selectedIndex = library.length
+      $('#savedStatus').textContent = 'Saved ' + name + ' on this device. Tap Apply to play.'
+      $('#repeat').checked = true
+    } catch (error) {
+      $('#savedStatus').textContent = error.message
+    }
     return
   }
   config = next
@@ -559,16 +613,44 @@ $('#apply').onclick = () => {
     hint()
   }
 }
+let library = []
+$('#saveToy').onclick = () => applySettings('save')
+$('#exportToy').onclick = () => applySettings('export')
+$('#apply').onclick = () => applySettings()
+$('#saved').onchange = () => {
+  const entry = library[$('#saved').selectedIndex - 1]
+  if (!entry) return
+  const cfg = entry.config
+  family.value = cfg.layout?.name ?? 'Classic'
+  markFamily()
+  edit(cfg)
+  upright = false
+  $('#quantity').value = cfg.count
+  $('#force').value = Math.round(cfg.gain * 100)
+  $('#roll').value = degrees(cfg.tilt)
+  $('#pitch').value = degrees(cfg.pitch)
+  $('#repeat').checked = true
+  $('#nickname').value = entry.name
+  $('#savedStatus').textContent = 'Loaded ' + entry.name + '. Tap Apply to play.'
+  angles()
+}
 function wide() {
   settings.close()
   seed = 10
-  config = shuffle(seed, 'Console')
+  config = shuffle(seed, 'Console', 2)
   shuffled = true
   $('#repeat').checked = true
   reset(true)
 }
 prepareEditor()
 $('#wide').onclick = wide
-if (new URL(location.href).searchParams.get('toy') === 'wide') wide()
+const link = new URL(location.href).searchParams
+if (/^[1-5]$/.test(link.get('pegs'))) {
+  seed = link.get('pegs') === '1' ? 5 : 85
+  config = shuffle(seed, 'Arcade', Number(link.get('pegs')))
+  shuffled = true
+  $('#repeat').checked = true
+  reset(true)
+} else if (link.get('toy') === 'wide') wide()
 else reset()
 requestAnimationFrame(frame)

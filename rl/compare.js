@@ -9,7 +9,7 @@ import variable from './linear/variable.js'
 import { writeFileSync } from 'node:fs'
 
 function trial(seed, mixed, adjustable, variant) {
-  const env = create(seed, mixed ? shuffle(seed * 7919) : {})
+  const env = create(seed, mixed ? shuffle(seed * 7919, undefined, 2) : {})
   const policyOnly = variant !== 'planned'
   const weights = variant === 'original' ? (adjustable ? variable : fixed) : undefined
   const act = policyOnly ? policyPlayer(adjustable, seed, weights) : planner(adjustable, seed)

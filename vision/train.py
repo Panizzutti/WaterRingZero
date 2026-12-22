@@ -31,20 +31,26 @@ def sample():
     for _ in range(random.randint(4,40)):
         x=U(0,W)*S;y=U(0,H)*S;r=U(1,5)
         d.ellipse((x-r,y-r,x+r,y+r),outline=(175,215,230),width=1)
-    h=U(27,42);b=U(52,61)
-    pegs=[U(25,36),U(60,71)]
+    count=random.randint(1,5)
+    if count==1:
+        xs=[U(24,72)]
+    else:
+        margin=U(11,26 if count==2 else 16)
+        xs=[margin+i*(W-2*margin)/(count-1)+U(-2,2) for i in range(count)]
+    pegs=[(px,U(21,41),U(49,62)) for px in xs]
     pole=random.choice([(244,245,236),(244,245,236),(240,168,25),(200,65,56),(201,232,245)])
-    for px in pegs:
+    for px,h,b in pegs:
         mark(1,px,h)
         x=px*S;y=h*S
         d.rounded_rectangle((x-4,y-2,x+4,b*S),radius=3,fill=pole,outline=shade(pole,.6))
         d.ellipse((x-20,b*S-6,x+20,b*S+6),fill=pole,outline=shade(pole,.65),width=2)
-    for _ in range(random.randint(3,10)):
+    for _ in range(random.randint(2,12)):
         x=U(7,W-7);y=U(6,H-6)
         rx=U(3.8,7.3);ry=rx*U(.22,1)
         a=U(-1.6,1.6)
         if random.random()<.16:
-            x=random.choice(pegs)+U(-1,1);y=U(h+1,b-2);ry=1.3;a=0
+            px,h,b=random.choice(pegs)
+            x=px+U(-1,1);y=U(h+1,b-2);ry=1.3;a=0
         mark(0,x,y)
         c=random.choice(colors)
         thick=random.randint(5,9)
@@ -83,7 +89,7 @@ def export():
     np.concatenate(weights).astype('<f4').tofile(root/'docs/detector.bin')
     model.train()
 if __name__=='__main__':
-    for step in range(1200):
+    for step in range(1800):
         frames,labels,_=zip(*(sample() for _ in range(12)))
         y=torch.from_numpy(np.stack(labels))
         pred=model(tensor(frames))
@@ -91,7 +97,7 @@ if __name__=='__main__':
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        if step==899:optimizer.param_groups[0]['lr']=.0006
+        if step==1299:optimizer.param_groups[0]['lr']=.0006
         if step%100==99:
             print(step+1,loss.item(),flush=True)
             export()

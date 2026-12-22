@@ -20,7 +20,7 @@ try {
       console.log(r.url())
     }
   })
-  await p.goto((process.argv[2] || 'http://127.0.0.1:8174/') + '?v=6&toy=wide')
+  await p.goto((process.argv[2] || 'http://127.0.0.1:8174/') + '?v=7&toy=wide')
   await p.waitForFunction(() => document.querySelector('#target').textContent === '/ 3')
   const tap = (id) => p.locator('#' + id).tap()
   const shot = (id) => p.screenshot({ path: '.local/' + id + '.png' })
@@ -32,7 +32,8 @@ try {
   assert(await p.evaluate(() => document.body.scrollHeight <= innerHeight))
   await shot('landscape')
   await p.setViewportSize({ width: 393, height: 852 })
-  await tap('agent')
+  await tap('training')
+  await tap('physics')
   await p.waitForTimeout(1400)
   await shot('jet')
   await p.waitForSelector('#finish:not([hidden])', { timeout: 20000 })
@@ -56,8 +57,10 @@ try {
     ['tip1', '69'],
     ['quantity', '8'],
     ['roll', '40'],
-  ])
+  ]) {
+    if (id === 'tip1') await p.locator('#tabs button').nth(1).tap()
     await p.locator('#' + id).fill(value)
+  }
   await tap('apply')
   await p.locator('#settings').waitFor({ state: 'hidden', timeout: 3000 })
   assert.equal(await p.locator('#target').textContent(), '/ 8')

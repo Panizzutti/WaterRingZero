@@ -6,7 +6,8 @@ import readout from '../docs/readout.js'
 import { readFileSync } from 'node:fs'
 import { neuralPlayer } from '../docs/planner.js'
 import { loadStrategy } from '../docs/strategy.js'
-import { chamber } from '../docs/layout.js'
+import { projection } from '../docs/projection.js'
+import { chamber, MAX_PEGS } from '../docs/layout.js'
 import { H, W } from '../docs/physics.js'
 
 const weights = readFileSync(new URL('../docs/strategy.bin', import.meta.url))
@@ -19,28 +20,19 @@ export function tracked(profile, mode = 'fixed') {
   const h = layout?.height ?? H
   if (
     !range(scale, 0.5, 1) ||
-    pegs?.length !== 2 ||
+    !Array.isArray(pegs) ||
+    !range(pegs.length, 1, MAX_PEGS) ||
     outlets?.length !== 2 ||
     !pegs.every((p) => range(p.x, 0, W) && range(p.base, 0, h) && range(p.tip, p.base, h)) ||
     !outlets.every(
       (q) =>
         range(q.x, 0, W) && range(q.y, 0, h) && range(q.angle, -10, 90) && range(q.width, 1, 30),
     ) ||
-    pegs[0].x >= pegs[1].x ||
+    pegs.some((p, i) => p.tip <= p.base || (i > 0 && p.x <= pegs[i - 1].x)) ||
     outlets[0].x >= outlets[1].x
   )
     throw Error('Invalid toy calibration')
-  const geometry = {
-    layout,
-    pegs,
-    outlets,
-    scale,
-    posts: pegs.map((p) => p.x),
-    jets: outlets[0].x,
-    rightJets: W - outlets[1].x,
-    tip: (pegs[0].tip + pegs[1].tip) / 2,
-    base: (pegs[0].base + pegs[1].base) / 2,
-  }
+  const geometry = projection({ layout, pegs, outlets, scale })
   const choose = neuralPlayer(mode === 'variable', model, readout)
   let last = -Infinity,
     expected,

@@ -1,8 +1,8 @@
-import { view, rank } from './strategy.js?v=6'
-import { fork, HZ, press, step, random } from './physics.js?v=6'
-import { controller, observe } from './policy.js?v=6'
-import fixed from './fixed.js?v=6'
-import variable from './variable.js?v=6'
+import { view, rank } from './strategy.js?v=7'
+import { fork, HZ, press, step, random } from './physics.js?v=7'
+import { controller, observe } from './policy.js?v=7'
+import fixed from './fixed.js?v=7'
+import variable from './variable.js?v=7'
 
 // Evaluate a short stroke followed by free motion. The simulated agent can
 // see depth and velocity for predictions. Hardware only has the 2D policy.
@@ -39,7 +39,6 @@ export function neuralPlayer(adjustable, model, weights = null) {
       // nearby free rings and recent actions. Fit on full episode returns.
       const prev = frame.last
       for (const i of [0, 1]) {
-        const [base, tip] = frame.geometry[i]
         let stack = 0,
           low = 0,
           high = 0,
@@ -47,7 +46,10 @@ export function neuralPlayer(adjustable, model, weights = null) {
           near = 0
         for (const r of frame.rings) {
           if (r.x < 0.5 !== (i === 0)) continue
-          const d = Math.abs(r.x - frame.posts[i])
+          const { x, base, tip } = frame.targets.reduce((a, b) =>
+            Math.abs(r.x - a.x) <= Math.abs(r.x - b.x) ? a : b,
+          )
+          const d = Math.abs(r.x - x)
           if (d < 0.05 * frame.scale && r.y >= base && r.y < tip) stack++
           else if (r.y < base) low++
           else if (r.y > tip) {

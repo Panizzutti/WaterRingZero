@@ -916,7 +916,7 @@ main:not(.shuffled) #classic,
   background: #145672;
   color: white;
 }
-#preview {
+#settings #preview {
   width: 100%;
   height: 118px;
   margin: 10px auto 0;
@@ -1064,4 +1064,79 @@ main:not(.shuffled) #classic,
     font-size: max(12px, 2.15cqw);
     padding: 1cqw;
   }
+}
+.chooser,
+#pegCount,
+#tabs,
+#naming {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.chooser {
+  justify-content: space-between;
+  margin: 10px 0;
+}
+#pegCount,
+#tabs {
+  flex: 1;
+}
+.chooser button,
+#naming button {
+  background: #d7e5df;
+  min-height: 38px;
+  flex: 1;
+  border-radius: 12px;
+  font-weight: bold;
+}
+.chooser button[aria-pressed='true'],
+#naming button {
+  background: var(--ink);
+  color: white;
+}
+.chooser #reroll {
+  flex: 0 0 42px;
+  color: #b33412;
+  background: #ffe2cc;
+}
+#tabs {
+  max-width: 210px;
+}
+#pegFields {
+  padding: 1px 12px;
+  border-radius: 15px;
+  background: #e6f4ee;
+}
+#settings #preview {
+  height: 144px;
+}
+#library summary {
+  font-weight: bold;
+  cursor: pointer;
+  padding: 9px 0;
+}
+#settings #saved {
+  max-width: 47%;
+}
+#settings #nickname {
+  min-width: 0;
+  width: 71%;
+  font-size: 16px;
+  padding: 8px;
+  border: 1px solid #649996;
+  border-radius: 9px;
+}
+#exportToy {
+  font-size: 14px;
+  text-decoration: underline;
+  padding: 10px;
+}
+#breakdown summary {
+  font-weight: bold;
+  cursor: pointer;
+  margin: 12px auto;
+}
+#calibration {
+  margin-top: 8px;
+  max-width: 100%;
 }

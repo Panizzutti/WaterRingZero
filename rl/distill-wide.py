@@ -7,15 +7,15 @@ from torch import nn
 torch.set_num_threads(2)
 torch.manual_seed(77)
 files=[Path('.local')/f'wide-{k}.bin' for k in range(4)]
-samples=torch.from_numpy(np.concatenate([np.fromfile(f,'<f4').reshape(-1,118) for f in files]))
-model=nn.Sequential(nn.Linear(113,256),nn.ReLU(),nn.Linear(256,256),nn.ReLU(),nn.Linear(256,5))
+samples=torch.from_numpy(np.concatenate([np.fromfile(f,'<f4').reshape(-1,149) for f in files]))
+model=nn.Sequential(nn.Linear(144,256),nn.ReLU(),nn.Linear(256,256),nn.ReLU(),nn.Linear(256,5))
 opt=torch.optim.AdamW(model.parameters(),lr=.002)
 print('Rows including reflections',len(samples))
 for epoch in range(36):
     if epoch==24:opt.param_groups[0]['lr']=.0005
     for chunk in samples[torch.randperm(len(samples))].split(512):
-        pred=model(chunk[:,:113])
-        loss=nn.functional.smooth_l1_loss(pred,chunk[:,113:],beta=.3)
+        pred=model(chunk[:,:144])
+        loss=nn.functional.smooth_l1_loss(pred,chunk[:,144:],beta=.3)
         opt.zero_grad()
         loss.backward()
         opt.step()

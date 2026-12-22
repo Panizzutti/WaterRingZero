@@ -1,7 +1,7 @@
 // Search ahead while the toy is paused. Keep several alternatives that differ
 // in which pump fires and when, with a cost of 140 ms per stroke.
-import { fork, HZ } from './physics.js?v=6'
-import { potential, advance } from './planner.js?v=6'
+import { fork, HZ } from './physics.js?v=7'
+import { potential, advance } from './planner.js?v=7'
 const slot = 72
 const options = [
   null,

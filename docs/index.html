@@ -7,7 +7,7 @@
 <meta name="description" content="Play a pocket water ring toss game with two pumps and six rings, or watch a trained policy play.">
 <title>WaterRingZero · Water Ring Toss</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -34,7 +34,7 @@
 </nav>
 </header>
 <div id="stage"><div id="seal"><div id="tank"><div id="art" hidden></div>
-<canvas id="water"></canvas><canvas id="objects" aria-label="Rings and two upright pegs underwater"></canvas>
+<canvas id="water"></canvas><canvas id="objects" aria-label="Rings and upright pegs underwater"></canvas>
 </div></div><div class="hud"><div><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-24 12 12)" stroke="#ffdc49" stroke-width="3.5"/></svg><strong id="score">0</strong><span id="target">/ 6</span></div>
 <div><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 6V3m-2-1h4m4 5 1-1m-7 4v4l3 2"/></svg><time>00:00</time></div></div>
 <div id="finish" hidden><div id="result"></div><b id="elapsed"></b><div id="total"></div><button id="again">Play again</button></div>
@@ -50,15 +50,15 @@
 <button id="shuffle" title="Randomize tank and jets"><svg><use href="#shuffle-icon"/></svg>Shuffle</button>
 <button id="agent" aria-pressed="false"><svg><use href="#bot"/></svg><span>Watch agent</span></button></footer>
 <p id="hint" aria-live="polite">Tap the pumps to land all six rings on the pegs.</p>
-<div class="more"><button id="training" aria-haspopup="dialog"><svg><use href="#bot"/></svg>How it learns</button><a href="camera.html?v=4"><svg><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>Test a real toy ↗</a></div>
+<div class="more"><button id="training" aria-haspopup="dialog"><svg><use href="#bot"/></svg>How it learns</button><a href="camera.html?v=7"><svg><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>Test a real toy ↗</a></div>
 </main>
 <dialog>
 <h2>Water Ring Toss</h2>
-<p>Get all the rings around either peg at the same time. Your first press starts the clock. Switching power modes starts a fresh round. Strong currents can lift rings back off.</p>
+<p>Get all the rings around any peg at the same time. Your first press starts the clock. Switching power modes starts a fresh round. Strong currents can lift rings back off.</p>
 <p><b>Fixed</b> gives a full pulse with each tap. Try alternating sides, or press both together.</p>
 <p><b>Variable</b> fires as soon as you touch the button. Tap near + for full power or near − for a gentle pulse. Anywhere in between works too. Each pump needs 0.2 seconds to refill.</p>
 <p>Use <b>A</b> and <b>D</b> or the arrow keys on a keyboard. In Variable mode, press <b>↑</b> or <b>↓</b> with a pump for a strong or gentle jet. The default is medium. Press <b>R</b> to restart.</p>
-<p><b>Shuffle</b> changes the tank, jets, pegs, ring count and inclination. Use <b>Tank &amp; tilt</b> to adjust the shape, rings, jets and gravity. Tap the palette to change the background without interrupting play. Each restart makes another toy until you tap <b>Classic</b>. Best times are for upright Classic only.</p>
+<p><b>Shuffle</b> changes the tank, jets, number and positions of pegs, ring count and inclination. Use <b>Tank &amp; tilt</b> to adjust the shape, rings, jets and gravity. Tap the palette to change the background without interrupting play. Each restart makes another toy until you tap <b>Classic</b>. Best times are for upright Classic only.</p>
 <p><b>Watch agent</b> tries possible strokes in simulation and waits when the current is already helping. It stops after 45 seconds. Assisted rounds are excluded from your best time.</p>
 <a href="https://github.com/Panizzutti/WaterRingZero" target="_blank" rel="noopener">Physics and training on GitHub ↗</a>
 <button id="close">Got it</button>
@@ -74,11 +74,14 @@
 <dialog id="settings" aria-labelledby="setting-title">
 <h2 id="setting-title">Tank &amp; tilt</h2>
 <p id="spec"></p>
+<div class="chooser"><strong>Pegs</strong><div id="pegCount" role="group" aria-label="Number of pegs"></div><button id="reroll" title="Reposition pegs">Mix</button></div>
 <label>Chamber shape<select id="family"><option>Classic</option></select></label>
 <div id="profiles"></div>
 <button id="wide">Try a wide tank with side jets</button>
 <details id="parts"><summary>Position jets &amp; pegs</summary>
 <svg id="preview" viewBox="0 0 160 134" aria-label="Tank cross section with jet directions and peg heights"></svg>
+<div class="chooser"><strong>Edit peg</strong><div id="tabs"></div></div>
+<div id="pegFields"></div>
 <p>Outlets are measured from each corner along the floor or up the wall. 0° points up and 90° points across.</p>
 <div id="hardware"></div></details>
 <label>Rings <output id="quantityValue"></output><input type="range" min="2" max="12" value="6" id="quantity"></label>
@@ -87,28 +90,35 @@
 <label>Back / front <output id="pitchValue"></output><input type="range" min="-90" max="90" value="0" id="pitch"></label>
 <label class="toggle"><input id="currents" type="checkbox">Show water currents</label>
 <label class="toggle"><input id="repeat" type="checkbox">Keep this toy on restart</label>
+<details id="library"><summary>My toys</summary>
+<label>Saved on this device<select id="saved"><option value="">Choose…</option></select></label>
+<div id="naming"><input id="nickname" aria-label="Toy name" maxlength="28" placeholder="Name this toy"><button id="saveToy">Save</button></div>
+<button id="exportToy">Download robot profile (.json)</button><p id="savedStatus" role="status"></p></details>
 <p id="problem" role="alert"></p>
 <div class="watch"><button id="upright">Set upright</button><button id="apply">Apply</button></div>
 </dialog>
 <dialog id="lab" aria-labelledby="lab-title">
 <button id="back" aria-label="Close training details"><svg><path d="m6 6 12 12M6 18 18 6"/></svg></button>
 <h2 id="lab-title">How it learns</h2>
-<p><b>2,048 simulated games</b> produced 18,426 decisions. At each one we simulated waiting and four strokes for 1.4 seconds each. A neural network learned to predict the scores of those moves.</p>
+<p><b>2,048 simulated games</b> produced 18,420 decisions. At each one we simulated waiting and four strokes for 1.4 seconds each. A neural network learned to predict the scores of those moves.</p>
 <p><b>2,304 more trials</b> used reinforcement learning to adjust how the neural player chooses strokes. It earned more for finishing early and paid a cost per press. The tests below include side and floor jets, uneven pegs and tilted tanks.</p>
 <div class="watch"><button id="plain">Neural</button><button id="physics">Physics</button><button id="planned">Hybrid</button></div>
 <p class="fine"><b>Neural</b> sees two front views of simulated ring positions plus tank measurements. <b>Physics</b> tries strokes in 3D up to 1.7 seconds ahead. <b>Hybrid</b> combines both.</p>
 <button id="deep">Try deep search</button>
 <p class="fine">Deep search compares longer sequences before the clock starts. If it finds no solution, the live planner takes over.</p>
-<h3>48 test rounds</h3>
+<h3>72 test rounds</h3>
 <table>
 <thead><tr><th>Agent</th><th>Classic</th><th>Shuffle</th><th>Time</th><th>Presses</th></tr></thead>
 <tbody id="scores"></tbody>
 </table>
-<p class="fine">Wins in 12 Classic and 36 shuffled games, using the same toys and both power modes. Average time and presses include 45-second timeouts. All tests are in simulation.</p>
-<p><a href="camera.html?v=4">Test a real toy with the camera ↗</a> A separate detector learned from 14,400 synthetic images. Review the markers before asking for a move.</p>
+<p class="fine">Wins in 12 Classic and 60 shuffled games, with 12 trials per peg count in Shuffle. Both power modes use the same starts. Average time and presses include 45-second timeouts. All tests are in simulation.</p>
+<details id="breakdown"><summary>Shuffle wins by peg count</summary>
+<table><thead><tr><th>Pegs</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody id="counts"></tbody></table>
+<p class="fine">Each column covers six layouts played twice, once per power mode. The same count can be easier or harder depending on the tank, rings and jets.</p></details>
+<p><a href="camera.html?v=7">Test a real toy with the camera ↗</a> A separate detector learned from 21,600 synthetic images. Review the markers before asking for a move.</p>
 <a href="https://github.com/Panizzutti/WaterRingZero#training-and-results" target="_blank" rel="noopener">Training and results ↗</a>
 </dialog>
 <script>document.querySelectorAll('svg:not([viewBox])').forEach(el=>el.setAttribute('viewBox','0 0 24 24'))</script>
-<script type="importmap">{"imports":{"./physics.js":"./physics.js?v=6","./render.js":"./render.js?v=6"}}</script>
-<script type="module" src="game.js?v=6"></script>
+<script type="importmap">{"imports":{"./physics.js":"./physics.js?v=7","./render.js":"./render.js?v=7"}}</script>
+<script type="module" src="game.js?v=7"></script>
 </body></html>

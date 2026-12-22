@@ -16,13 +16,13 @@ try {
   p.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
   })
-  await p.goto(new URL('camera.html?v=4', base).href)
+  await p.goto(new URL('camera.html?v=7', base).href)
   await p.locator('#demo').click()
   await p.waitForFunction(() => document.querySelector('#status').textContent.includes('yellow'))
   const status = () => p.locator('#status').textContent()
   console.log(await status())
   assert.match(await status(), /^6 rings.*2 peg/)
-  for (const model of [0, 1]) {
+  for (const model of [0, 1, 2]) {
     await p.locator('#selector').selectOption({ index: model })
     await p.locator('#move').click()
     await p.waitForFunction(() => document.querySelector('#action').textContent.length > 0)

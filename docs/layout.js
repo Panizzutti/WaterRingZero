@@ -37,7 +37,7 @@ export function chamber(points, name = 'Custom', seed = 0) {
   return { seed, name, points, walls, height: Math.max(...points.map((p) => p[1])) }
 }
 
-export function shuffle(seed, family) {
+export function shuffle(seed, family, targets) {
   const rng = random(Math.imul(seed, 2654435761))
   const between = (a, b) => a + (b - a) * rng()
   const name = family ?? shapes[Math.floor(rng() * shapes.length)]
@@ -116,7 +116,7 @@ export function shuffle(seed, family) {
       between(10, 15) * Math.sqrt(scale),
     )
   })
-  return {
+  const cfg = {
     layout,
     scale,
     pegs,
@@ -132,6 +132,57 @@ export function shuffle(seed, family) {
     tilt: between(-0.24, 0.24),
     pitch: between(-0.11, 0.11),
   }
+  const n = targets ?? [1, 2, 2, 3, 3, 4, 5][Math.floor(rng() * 7)]
+  return n === 2 ? cfg : arrange(cfg, n, seed)
+}
+
+export const MAX_PEGS = 5
+export function arrange(config, n, seed) {
+  if (!Number.isInteger(n) || n < 1 || n > MAX_PEGS) throw Error('Choose one to five pegs')
+  const rng = random(Math.imul(seed, 19349663))
+  const layout = config.layout,
+    h = layout?.height ?? H
+  const between = (a, b) => a + (b - a) * rng()
+  // Keep the shelves clear of sloping shoulders. Spread the targets across
+  // a common usable interval, reserving room at each end for a rising ring.
+  let lo = 0,
+    hi = W
+  for (const height of [0.25, 0.38, 0.66]) {
+    const [l, r] = bounds(layout, height * h)
+    lo = Math.max(lo, l)
+    hi = Math.min(hi, r)
+  }
+  const scale = Math.max(0.5, Math.min(config.scale ?? 1, (hi - lo) / (48 + 31 * (n - 1))))
+  const inset = Math.min(24 * scale, (hi - lo - 27 * scale * (n - 1)) / 2)
+  const left = lo + inset,
+    right = hi - inset
+  const pitch = (right - left) / Math.max(1, n - 1)
+  const jitter = Math.max(0, Math.min(pitch * 0.13, (pitch - 27 * scale) * 0.46))
+  const pattern = Math.floor(rng() * 4)
+  const pegs = Array.from({ length: n }, (_, i) => {
+    const x =
+      n === 1
+        ? between(left + 0.2 * pitch, right - 0.2 * pitch)
+        : left + i * pitch + between(-jitter, jitter)
+    const level =
+      pattern === 0
+        ? i % 2
+        : pattern === 1
+          ? i / Math.max(1, n - 1)
+          : pattern === 2
+            ? 1 - i / Math.max(1, n - 1)
+            : rng()
+    const base = between(0.245, 0.275) * h + level * 0.12 * h
+    const tip = Math.min(h - 22 * scale, base + between(0.245, 0.34) * h)
+    const [l, r] = bounds(layout, base),
+      [tl, tr] = bounds(layout, tip)
+    return {
+      x: Math.min(r - 12 * scale, tr - 4 * scale, Math.max(l + 12 * scale, tl + 4 * scale, x)),
+      base,
+      tip,
+    }
+  })
+  return { ...config, pegs, scale, count: Math.min(config.count ?? 6, capacity(pegs, scale)) }
 }
 
 // A side outlet can sit on a sloped or curved edge. Intersect the actual
