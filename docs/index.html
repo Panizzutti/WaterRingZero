@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#93d2cd">
+<meta name="description" content="Play a pocket water ring toss game with two pumps and six rings, or watch a trained policy play.">
+<title>WaterRingZero · Water Ring Toss</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true">
+<defs>
+<symbol id="arrow" viewBox="0 0 48 48"><path d="M10 24 24 13l14 11M10 37l14-11 14 11" stroke-width="5.6"/></symbol>
+<symbol id="bot" viewBox="0 0 24 24"><path d="M12 3v4m-2-4h4M2 12v4m20-4v4"/><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M9 12v2m6-2v2"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0ZM7 6H3q0 6 5 6m9-6h4q0 6-5 6m-4 3v5m-4 0h8"/></symbol>
+</defs>
+</svg>
+<main>
+<section id="toy" aria-label="Water ring toss game">
+<header>
+<h1><svg viewBox="0 0 54 46" class="mark"><g transform="skewX(-13)" stroke-width="5" stroke-linecap="butt"><path d="M10 12h20M6 22h19M2 32h24"/><circle cx="35" cy="22" r="15" stroke-width="7" fill="#f3f2df"/></g></svg>WATERRING<span>ZERO</span></h1>
+<nav>
+<button id="sound" aria-label="Sound" title="Sound" aria-pressed="true"><svg><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="on" d="M16 9q3 3 0 6m3-9q5 6 0 12"/><path id="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="help" aria-label="How to play" title="How to play"><svg><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12 12 14m0 3h.01"/></svg></button>
+<button id="reset" aria-label="Restart" title="Restart (R)"><svg><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
+</nav>
+</header>
+<div id="seal"><div id="tank">
+<canvas id="water"></canvas><canvas id="objects" aria-label="Six rings and two upright pegs underwater"></canvas>
+<div class="hud"><div><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-24 12 12)" stroke="#ffdc49" stroke-width="3.5"/></svg><strong id="score">0</strong><span>/ 6</span></div>
+<div><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 6V3m-2-1h4m4 5 1-1m-7 4v4l3 2"/></svg><time>00:00</time></div></div>
+<div id="finish" hidden><div id="result"></div><b id="elapsed"></b><button id="again">Play again</button></div>
+</div></div>
+<div class="controls">
+<div class="pump"><button aria-label="Left pump" id="left"><span><svg viewBox="0 0 48 48"><use href="#arrow"/></svg></span></button><label>LEFT <kbd>A</kbd></label></div>
+<div class="middle"><div class="slots"></div><div class="power">PUMP POWER</div><div id="mode" role="group" aria-label="Pump power"><button aria-pressed="true">Fixed</button><button aria-pressed="false">Variable</button></div></div>
+<div class="pump"><button aria-label="Right pump" id="right"><span><svg viewBox="0 0 48 48"><use href="#arrow"/></svg></span></button><label>RIGHT <kbd>D</kbd></label></div>
+</div>
+</section>
+<footer><div><svg><use href="#trophy"/></svg>Best <b id="best">––:––</b></div><button id="agent" aria-pressed="false"><svg><use href="#bot"/></svg><span>Watch agent</span></button></footer>
+<p id="hint" aria-live="polite">Tap the pumps to land all six rings on the pegs.</p>
+</main>
+<dialog>
+<h2>Water Ring Toss</h2>
+<p>Get all six rings around either peg at the same time. Your first press starts the clock. Switching power modes starts a fresh round. Strong currents can lift rings back off.</p>
+<p><b>Fixed</b> gives a full pulse with each tap. Try alternating sides, or press both together.</p>
+<p><b>Variable</b> lets you hold to build power. Release to fire. Each pump needs 0.2 seconds to refill.</p>
+<p>Use <b>A</b> and <b>D</b> or the arrow keys on a keyboard. Press <b>R</b> to restart.</p>
+<p><b>Watch agent</b> hands the pumps to a trained policy. Assisted rounds are excluded from your best time.</p>
+<a href="https://github.com/Panizzutti/WaterRingZero" target="_blank" rel="noopener">Physics and training on GitHub ↗</a>
+<button id="close">Got it</button>
+</dialog>
+<script>document.querySelectorAll('svg:not([viewBox])').forEach(el=>el.setAttribute('viewBox','0 0 24 24'))</script>
+<script type="module" src="game.js"></script>
+</body></html>

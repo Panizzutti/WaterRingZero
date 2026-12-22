@@ -1,0 +1,454 @@
+// Millimetres, seconds. +y is up, +z points towards the viewer.
+export const W = 160,
+  H = 134,
+  R = 9,
+  T = 1.8,
+  PEG = 1.8,
+  BASE = 41,
+  TIP = 77
+export const POSTS = [53, W - 53],
+  JET = 27,
+  HZ = 180,
+  COUNT = 6
+const DT = 1 / HZ,
+  INV_I = 2 / (R * R),
+  FOOT = 12,
+  LIP = 2.4
+const clamp = (x, a, b) => Math.max(a, Math.min(x, b))
+export function random(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+// Stream function for a widening jet with entrainment and a broad return
+// current. Its curl is divergence-free. Tabulate the modes once per process.
+function stream(x, y, lean) {
+  const width = 14 + 0.09 * y,
+    core = JET + lean * y
+  const edge = (d, scale) => 1 - Math.exp(-d / scale)
+  const feed = 0.5 + 0.5 * Math.tanh((x - core) / width)
+  const sink = 0.5 + 0.5 * Math.tanh((x - 89) / 34)
+  return (
+    32 * (feed - sink) * edge(x, 9) * edge(W - x, 12) * edge(H - y, 15) * (0.65 + 0.35 * edge(y, 17))
+  )
+}
+const stride = W + 1
+function table(lean) {
+  const grid = new Float32Array(stride * (H + 1) * 2)
+  for (let y = 0; y <= H; y++)
+    for (let x = 0; x <= W; x++) {
+      let i = 2 * (y * stride + x)
+      grid[i] = (stream(x, y - 0.05, lean) - stream(x, y + 0.05, lean)) * 10
+      grid[i + 1] = (stream(x + 0.05, y, lean) - stream(x - 0.05, y, lean)) * 10
+    }
+  return grid
+}
+const narrow = table(0.015),
+  wide = table(0.29)
+function sample(grid, i, s, t) {
+  const j = i + 2 * stride
+  return (grid[i] * (1 - s) + grid[i + 2] * s) * (1 - t) + (grid[j] * (1 - s) + grid[j + 2] * s) * t
+}
+function current(p, x, y, side, out) {
+  if (p.speed < 0.01) return
+  const xx = side === 1 ? x : W - x
+  const i = xx | 0,
+    j = y | 0,
+    s = xx - i,
+    t = y - j,
+    k = 2 * (i + stride * j)
+  const a = p.speed * (1 - p.mix),
+    b = p.speed * p.mix
+  out.u += side * (a * sample(narrow, k, s, t) + b * sample(wide, k, s, t))
+  out.v += a * sample(narrow, k + 1, s, t) + b * sample(wide, k + 1, s, t)
+}
+export function flow(env, x, y, out = {}) {
+  x = clamp(x, 0, W - 0.001)
+  y = clamp(y, 0, H - 0.001)
+  out.u = out.v = 0
+  current(env.pumps[0], clamp(x + JET - env.jets, 0, W - 0.001), y, 1, out)
+  current(env.pumps[1], clamp(x - JET + env.jets, 0.001, W), y, -1, out)
+  return out
+}
+function pump() {
+  return { speed: 0, feed: 0, mix: 0, reload: 0 }
+}
+export function create(
+  seed = 1,
+  {
+    gravity = 520,
+    gain = 1,
+    drag = 0.25,
+    tilt = 0,
+    spacing = 54,
+    tip = TIP,
+    jets = JET,
+    bias = 0,
+    count = COUNT,
+  } = {},
+) {
+  const rng = random(seed)
+  const rings = Array.from({ length: count }, (_, i) => ({
+    x: ((i + 0.5) * W) / count + (rng() - 0.5) * 2,
+    y: 13 + rng() * 18,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    nx: rng() - 0.5,
+    ny: rng() - 0.5,
+    nz: 1,
+    wx: 0,
+    wy: 0,
+    wz: 0,
+    peg: -1,
+  }))
+  for (const r of rings) orient(r)
+  return {
+    rings,
+    posts: [(W - spacing) / 2, (W + spacing) / 2],
+    tip,
+    jets,
+    bias,
+    pumps: [pump(), pump()],
+    gravity,
+    gain,
+    drag,
+    tilt,
+    tick: 0,
+    count: 0,
+    rest: 0,
+    won: false,
+  }
+}
+export function press(env, side, power = 1) {
+  const p = env.pumps[side]
+  if (p.reload || !(power > 0) || env.won) return false
+  p.feed += Math.min(power, 1) * env.gain * (side === 0 ? 1 - env.bias : 1 + env.bias) * 710
+  p.reload = 36
+  return true
+}
+function updatePump(p) {
+  const fresh = p.feed * 0.087
+  p.feed -= fresh
+  p.speed = p.speed * 0.984 + fresh
+  p.mix = clamp(1 - p.speed / 510, 0, 1)
+}
+export const DEPTH = 25
+const N = 20,
+  cosine = [],
+  sine = []
+for (let i = 0; i < N; i++) {
+  cosine.push(R * Math.cos((i * 2 * Math.PI) / N))
+  sine.push(R * Math.sin((i * 2 * Math.PI) / N))
+}
+// Orientation is the unit normal. Spin about this axis has no effect on a
+// frictionless torus. Construct two perpendicular in-plane unit vectors.
+export function orient(r) {
+  const inv = 1 / Math.sqrt(r.nx * r.nx + r.ny * r.ny + r.nz * r.nz)
+  r.nx *= inv
+  r.ny *= inv
+  r.nz *= inv
+  let x = 0,
+    y = 0,
+    z = 0
+  if (Math.abs(r.nz) < 0.8) {
+    x = r.ny
+    y = -r.nx
+  } else {
+    x = r.nz
+    z = -r.nx
+  }
+  const d = 1 / Math.sqrt(x * x + y * y + z * z)
+  r.ax = x * d
+  r.ay = y * d
+  r.az = z * d
+  r.bx = r.ny * r.az - r.nz * r.ay
+  r.by = r.nz * r.ax - r.nx * r.az
+  r.bz = r.nx * r.ay - r.ny * r.ax
+}
+
+function shift(r, x, y, z) {
+  const { nx, ny, nz } = r
+  r.nx += y * nz - z * ny
+  r.ny += z * nx - x * nz
+  r.nz += x * ny - y * nx
+}
+// For a point on the centreline the moment arm normal to the contact
+// force determines the effective mass. Split position and velocity solves.
+function contact(a, b, x, y, z, nx, ny, nz, depth, u = 0, v = 0, w = 0) {
+  const ax = y * nz - z * ny,
+    ay = z * nx - x * nz,
+    az = x * ny - y * nx
+  const bx = v * nz - w * ny,
+    by = w * nx - u * nz,
+    bz = u * ny - v * nx
+  const m = 1 / ((b ? 2 : 1) + INV_I * (ax * ax + ay * ay + az * az + bx * bx + by * by + bz * bz))
+  const corr = m * depth * 0.7
+  a.x += nx * corr
+  a.y += ny * corr
+  a.z += nz * corr
+  shift(a, ax * corr * INV_I, ay * corr * INV_I, az * corr * INV_I)
+  if (b) {
+    b.x -= nx * corr
+    b.y -= ny * corr
+    b.z -= nz * corr
+    shift(b, -bx * corr * INV_I, -by * corr * INV_I, -bz * corr * INV_I)
+  }
+  const rel =
+    nx * a.vx +
+    ny * a.vy +
+    nz * a.vz +
+    ax * a.wx +
+    ay * a.wy +
+    az * a.wz -
+    (b ? nx * b.vx + ny * b.vy + nz * b.vz + bx * b.wx + by * b.wy + bz * b.wz : 0)
+  if (rel >= 0) return
+  const imp = -m * rel * (rel < -30 ? 1.12 : 1)
+  a.vx += nx * imp
+  a.vy += ny * imp
+  a.vz += nz * imp
+  a.wx += ax * imp * INV_I
+  a.wy += ay * imp * INV_I
+  a.wz += az * imp * INV_I
+  if (b) {
+    b.vx -= nx * imp
+    b.vy -= ny * imp
+    b.vz -= nz * imp
+    b.wx -= bx * imp * INV_I
+    b.wy -= by * imp * INV_I
+    b.wz -= bz * imp * INV_I
+  }
+}
+function wall(a, nx, ny, nz, d) {
+  // Analytic extreme of the circle in the wall normal direction.
+  const k = nx * a.nx + ny * a.ny + nz * a.nz
+  const h = Math.sqrt(Math.max(0, 1 - k * k))
+  const depth = R * h + T - d
+  if (depth <= 0) return
+  const scale = h > 1e-6 ? R / h : 0
+  contact(
+    a,
+    null,
+    (k * a.nx - nx) * scale,
+    (k * a.ny - ny) * scale,
+    (k * a.nz - nz) * scale,
+    nx,
+    ny,
+    nz,
+    depth,
+  )
+}
+function obstacle(a, env) {
+  if (a.x < 12) wall(a, 1, 0, 0, a.x)
+  if (a.x > W - 12) wall(a, -1, 0, 0, W - a.x)
+  if (a.y < 12) wall(a, 0, 1, 0, a.y)
+  if (a.y > H - 12) wall(a, 0, -1, 0, H - a.y)
+  if (a.z < 0) wall(a, 0, 0, 1, DEPTH / 2 + a.z)
+  else wall(a, 0, 0, -1, DEPTH / 2 - a.z)
+  if (a.y < BASE - 14 || a.y > env.tip + 13) return
+  const q = a.x - env.posts[a.x < W / 2 ? 0 : 1]
+  if (Math.abs(q) > 26) return
+  // Peg is a vertical capsule, foot is a solid circular disc with rounded rim.
+  for (let i = 0; i < N; i++) {
+    const c = cosine[i],
+      s = sine[i],
+      x = c * a.ax + s * a.bx,
+      z = c * a.az + s * a.bz
+    const px = x + q,
+      pz = z + a.z,
+      rs = px * px + pz * pz
+    if (rs > 210) continue
+    const y = c * a.ay + s * a.by,
+      py = y + a.y
+    if (rs < (PEG + T) ** 2) {
+      const dy = py - clamp(py, BASE, env.tip),
+        d = Math.sqrt(rs + dy * dy)
+      if (d < PEG + T && d > 1e-9) contact(a, null, x, y, z, px / d, dy / d, pz / d, PEG + T - d)
+    }
+    const dy = py - BASE
+    if (Math.abs(dy) < T + LIP) {
+      const radial = Math.sqrt(rs),
+        dr = Math.max(0, radial - FOOT + LIP)
+      const d = Math.sqrt(dr * dr + dy * dy)
+      if (d < T + LIP && d > 1e-9) {
+        const f = dr / (d * (radial + 1e-9))
+        contact(a, null, x, y, z, px * f, dy / d, pz * f, T + LIP - d)
+      }
+    }
+  }
+}
+// Sample one hoop and project each point onto the other hoop's true circle.
+// Resolve the deepest contact, alternating the sampled hoop between passes.
+function pair(a, b) {
+  const X = a.x - b.x,
+    Y = a.y - b.y,
+    Z = a.z - b.z
+  const d2 = X * X + Y * Y + Z * Z
+  if (d2 > 4 * (R + T) ** 2) return
+  // Threaded hoops have a fixed vertical order. Resolve broad face contact
+  // as well as local rim contact to keep a loaded stack from collapsing.
+  if (a.peg >= 0 && a.peg === b.peg && Math.abs(Y) < 2 * T) {
+    contact(a, b, 0, 0, 0, 0, Y >= 0 ? 1 : -1, 0, 2 * T - Math.abs(Y))
+    return
+  }
+  let best = 4 * T * T,
+    A,
+    B,
+    C,
+    D,
+    E,
+    F
+  for (let i = 0; i < N; i++) {
+    const c = cosine[i],
+      s = sine[i],
+      x = c * a.ax + s * a.bx,
+      y = c * a.ay + s * a.by,
+      z = c * a.az + s * a.bz
+    const u = X + x,
+      v = Y + y,
+      w = Z + z
+    const h = u * b.nx + v * b.ny + w * b.nz
+    if (h * h >= best) continue
+    const l = u * u + v * v + w * w - h * h
+    if (l < (R - 2 * T) ** 2 || l > (R + 2 * T) ** 2) continue
+    const r = Math.sqrt(l),
+      dist = h * h + (r - R) ** 2
+    if (dist >= best) continue
+    best = dist
+    A = x
+    B = y
+    C = z
+    D = ((u - h * b.nx) * R) / r
+    E = ((v - h * b.ny) * R) / r
+    F = ((w - h * b.nz) * R) / r
+  }
+  if (best < 4 * T * T && best > 1e-16) {
+    const len = Math.sqrt(best)
+    contact(
+      a,
+      b,
+      A,
+      B,
+      C,
+      (X + A - D) / len,
+      (Y + B - E) / len,
+      (Z + C - F) / len,
+      2 * T - len,
+      D,
+      E,
+      F,
+    )
+  }
+}
+const local = {}
+function integrate(r, env, gx, gy) {
+  let fx = gx,
+    fy = gy,
+    fz = 0,
+    tx = 0,
+    ty = 0,
+    tz = 0
+  // Symmetric four-point quadrature for speed-dependent drag and torque.
+  for (let i = 0; i < N; i += N / 4) {
+    const c = cosine[i],
+      s = sine[i],
+      x = c * r.ax + s * r.bx,
+      y = c * r.ay + s * r.by,
+      z = c * r.az + s * r.bz
+    flow(env, r.x + x, r.y + y, local)
+    const profile = 1 - 0.52 * ((r.z + z) / (DEPTH / 2)) ** 2
+    const u = profile * local.u - r.vx - r.wy * z + r.wz * y
+    const v = profile * local.v - r.vy - r.wz * x + r.wx * z
+    const w =
+      0.19 * (local.v + local.u * 0.4) * (1 - ((r.z + z) / (DEPTH / 2)) ** 2) -
+      r.vz -
+      r.wx * y +
+      r.wy * x
+    const k = DT * (3 + env.drag * Math.sqrt(u * u + v * v + w * w)),
+      f = (0.25 * k) / (1 + k)
+    fx += f * u
+    fy += f * v
+    fz += f * w
+    tx += f * (y * w - z * v)
+    ty += f * (z * u - x * w)
+    tz += f * (x * v - y * u)
+  }
+  r.vx += fx
+  r.vy += fy
+  r.vz += fz
+  // Broadside alignment from the pressure difference during settling.
+  const m = DT * 155 * r.ny * clamp(-r.vy / 45, 0, 1)
+  r.wx = 0.97 * (r.wx + tx * INV_I - m * r.nz)
+  r.wy = 0.97 * (r.wy + ty * INV_I)
+  r.wz = 0.97 * (r.wz + tz * INV_I + m * r.nx)
+  const spin = r.wx * r.nx + r.wy * r.ny + r.wz * r.nz
+  r.wx -= spin * r.nx
+  r.wy -= spin * r.ny
+  r.wz -= spin * r.nz
+  const speed =
+    Math.sqrt(r.vx * r.vx + r.vy * r.vy + r.vz * r.vz) +
+    R * Math.sqrt(r.wx * r.wx + r.wy * r.wy + r.wz * r.wz)
+  if (speed > 305) {
+    const k = 305 / speed
+    r.vx *= k
+    r.vy *= k
+    r.vz *= k
+    r.wx *= k
+    r.wy *= k
+    r.wz *= k
+  }
+  return speed
+}
+export function step(env) {
+  if (env.won) return
+  env.tick++
+  for (const p of env.pumps) {
+    if (p.reload) p.reload--
+    updatePump(p)
+  }
+  const rings = env.rings,
+    gx = Math.sin(env.tilt) * env.gravity * DT,
+    gy = -Math.cos(env.tilt) * env.gravity * DT
+  let speed = 0
+  for (const r of rings) speed = Math.max(speed, integrate(r, env, gx, gy))
+  const steps = speed > 225 ? 2 : 1
+  for (let sub = 0; sub < steps; sub++) {
+    const dt = DT / steps
+    for (const r of rings) {
+      r.x += r.vx * dt
+      r.y += r.vy * dt
+      r.z += r.vz * dt
+      shift(r, dt * r.wx, dt * r.wy, dt * r.wz)
+    }
+    solve(env, rings)
+  }
+  env.rest = env.count === rings.length ? env.rest + 1 : 0
+  env.won = env.rest >= HZ / 2
+}
+function solve(env, rings) {
+  for (let it = 0; it < 5; it++) {
+    for (let i = 0; i < rings.length; i++) {
+      const a = rings[i]
+      orient(a)
+      obstacle(a, env)
+      for (let j = 0; j < i; j++) {
+        const b = rings[j]
+        if (it % 2) pair(b, a)
+        else pair(a, b)
+      }
+    }
+  }
+  env.count = 0
+  for (const r of rings) {
+    orient(r)
+    // The peg must intersect the interior of the ring disc in 3D.
+    const k = r.x < W / 2 ? 0 : 1,
+      x = env.posts[k] - r.x
+    const y = Math.abs(r.ny) > 1e-6 ? (r.nz * r.z - r.nx * x) / r.ny : Infinity
+    r.peg = x * x + y * y + r.z * r.z < R * R && r.y + y < env.tip && r.y + y > BASE ? k : -1
+    if (r.peg >= 0) env.count++
+  }
+}
