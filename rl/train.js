@@ -5,10 +5,11 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads'
 import { once } from 'node:events'
 import { random } from '../docs/physics.js'
 import { episode } from './env.js'
-import fixed from './start/fixed.js'
-import variable from './start/variable.js'
+import { neuralStart } from '../docs/policy.js'
+import fixed from './linear/fixed.js'
+import variable from './linear/variable.js'
 
-const generations = 24,
+const generations = 16,
   population = 16,
   shared = 4,
   unique = 8,
@@ -27,11 +28,11 @@ function score({ w, seeds }) {
 
 async function train(mode) {
   if (!['fixed', 'variable'].includes(mode)) throw Error('Use fixed or variable')
-  const base = mode === 'fixed' ? 100000 : 200000
+  const base = mode === 'fixed' ? 400000 : 500000
   const rng = random(base + 129)
   const normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
-  let mean = mode === 'fixed' ? fixed : variable,
-    sigma = mean.map(() => 0.65)
+  let mean = neuralStart(mode === 'fixed' ? fixed : variable),
+    sigma = mean.map(() => 0.32)
   const workers = sequence(2, () => new Worker(new URL(import.meta.url)))
   async function evaluate(jobs) {
     const results = []
@@ -71,7 +72,7 @@ async function train(mode) {
         const avg = (fn) => elite.reduce((s, p) => s + fn(p.w), 0) / elite.length
         mean = mean.map((v, i) => 0.25 * v + 0.75 * avg((w) => w[i]))
         sigma = sigma.map((v, i) =>
-          Math.max(0.22, 0.4 * v + 0.6 * Math.sqrt(avg((w) => (w[i] - mean[i]) ** 2))),
+          Math.max(0.09, 0.4 * v + 0.6 * Math.sqrt(avg((w) => (w[i] - mean[i]) ** 2))),
         )
       }
       const parts = await evaluate(

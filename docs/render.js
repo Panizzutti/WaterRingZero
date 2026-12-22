@@ -1,4 +1,4 @@
-import { W, H, BASE, T, PEG, R, flow } from './physics.js'
+import { W, H, T, PEG, R, flow } from './physics.js'
 // Small software depth buffer. Sweep a sphere along each torus and post,
 // then shade the visible surface. Works without a GPU or WebGL.
 const S = 5,
@@ -14,6 +14,8 @@ const palette = [
   [255, 73, 144],
   [255, 158, 17],
   [118, 108, 255],
+  [255, 244, 215],
+  [127, 245, 23],
   [240, 254, 248],
   [26, 163, 193],
 ]
@@ -45,12 +47,12 @@ function sphere(x, y, z, r, id) {
 function hardware(env) {
   depth.fill(-999)
   for (const x of env.posts) {
-    for (let y = BASE; y <= env.tip; y += 0.17) sphere(x, y, 0, PEG, 6)
+    for (let y = env.base; y <= env.tip; y += 0.17) sphere(x, y, 0, PEG, 8)
     // A circular shelf with a contrasting band along the lower edge.
     for (let i = -48; i <= 48; i++) {
       const z = Math.sqrt(96 - (i / 5) ** 2)
-      sphere(x + i / 5, BASE - 1, z, 1.9, 7)
-      sphere(x + i / 5, BASE + 0.5, z, 1.9, 6)
+      sphere(x + i / 5, env.base - 1, z, 1.9, 9)
+      sphere(x + i / 5, env.base + 0.5, z, 1.9, 8)
     }
   }
   return [depth.slice(), material.slice()]
@@ -62,7 +64,13 @@ function solid(env, base) {
     for (let i = 0; i < 220; i++) {
       const c = R * Math.cos((i * Math.PI) / 110),
         s = R * Math.sin((i * Math.PI) / 110)
-      sphere(r.x + c * r.ax + s * r.bx, r.y + c * r.ay + s * r.by, r.z + c * r.az + s * r.bz, T, id)
+      sphere(
+        r.x + c * r.ax + s * r.bx,
+        r.y + c * r.ay + s * r.by,
+        r.z + c * r.az + s * r.bz,
+        T,
+        id % 8,
+      )
     }
   })
   for (let i = 0; i < size; i++) {
@@ -132,8 +140,15 @@ export function renderer(canvas, objectCanvas) {
     water.clearRect(0, 0, W, H)
     for (const p of motes) {
       const f = flow(env, p.x, p.y)
-      p.x = (W + p.x + dt * (f.u * 0.58 + 1.6 * Math.sin(p.y * 0.35 + p.r * 8))) % W
-      p.y = (H + p.y + dt * (f.v * 0.58 + 2 + 4 * p.r)) % H
+      p.x =
+        (W +
+          p.x +
+          dt *
+            (f.u * 0.58 -
+              Math.sin(env.tilt) * (2 + 4 * p.r) +
+              1.6 * Math.sin(p.y * 0.35 + p.r * 8))) %
+        W
+      p.y = (H + p.y + dt * (f.v * 0.58 + Math.cos(env.tilt) * (2 + 4 * p.r))) % H
       if (p.r > 0.5) bubble(p.x, H - p.y, p.r)
       else {
         water.fillStyle = '#d9ffff91'
@@ -144,19 +159,24 @@ export function renderer(canvas, objectCanvas) {
       const x = i ? W - env.rightJets : env.jets
       const power = env.pumps[i].speed / 580
       if (power > 0.02) {
-        const g = water.createLinearGradient(x, H, x, H - 85)
+        const end = x + 85 * env.slopes[i]
+        const g = water.createLinearGradient(x, H, end, H - 85)
         g.addColorStop(0, 'rgba(136,255,255,' + Math.min(0.5, power * 0.46) + ')')
         g.addColorStop(1, '#93eaff00')
         water.fillStyle = g
         water.beginPath()
         water.moveTo(x - 3, H)
-        water.lineTo(x - 18, H - 85)
-        water.lineTo(x + 18, H - 85)
+        water.lineTo(end - 18, H - 85)
+        water.lineTo(end + 18, H - 85)
         water.lineTo(x + 3, H)
         water.fill()
         for (let j = 1; j <= power * 25; j++) {
           const a = (env.tick * 0.018 + j * 0.237) % 1
-          bubble(x + (2 + 8 * a) * Math.sin(j * 137 + a * 8), H - 78 * a, 0.29 + (j % 5) * 0.11)
+          bubble(
+            x + env.slopes[i] * 78 * a + (2 + 8 * a) * Math.sin(j * 137 + a * 8),
+            H - 78 * a,
+            0.29 + (j % 5) * 0.11,
+          )
         }
       }
       water.fillStyle = '#0a4369'

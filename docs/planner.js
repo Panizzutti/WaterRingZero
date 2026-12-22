@@ -1,7 +1,7 @@
-import { HZ, W, press, step, random } from './physics.js?v=2'
-import { controller, observe, INTERVAL } from './policy.js'
-import fixed from './fixed.js?v=3'
-import variable from './variable.js?v=3'
+import { HZ, W, press, step, random } from './physics.js?v=4'
+import { controller, observe, INTERVAL } from './policy.js?v=4'
+import fixed from './fixed.js?v=4'
+import variable from './variable.js?v=4'
 
 // Evaluate a short stroke followed by free motion. The simulated agent can
 // see depth and velocity for predictions. Hardware only has the 2D policy.

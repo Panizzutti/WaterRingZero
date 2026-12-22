@@ -7,8 +7,11 @@ import variable from '../docs/variable.js'
 // t is capture time in ms. A new session starts with a new adapter.
 export function adapter(mode = 'fixed', seed = 1) {
   if (mode !== 'fixed' && mode !== 'variable') throw Error('Use fixed or variable')
-  const policy = controller(mode === 'fixed' ? fixed : variable, random(seed), { singleStroke: true })
-  let last = -Infinity
+  const policy = controller(mode === 'fixed' ? fixed : variable, random(seed), {
+    singleStroke: true,
+  })
+  let last = -Infinity,
+    expected
   return (frame) => {
     const stop = (reason) => ({ left: 0, right: 0, reason })
     if (!frame || !Number.isFinite(frame.t) || frame.t < 0) return stop('invalid timestamp')
@@ -30,10 +33,12 @@ export function adapter(mode = 'fixed', seed = 1) {
       return stop('invalid geometry')
     if (
       !Array.isArray(rings) ||
-      rings.length !== 6 ||
+      rings.length < 1 ||
+      (expected !== undefined && rings.length !== expected) ||
       !rings.every((p) => Array.isArray(p) && ok(p[0], width) && ok(p[1], height))
     )
-      return stop('need six tracked centers')
+      return stop('missing or inconsistent ring tracks')
+    expected ??= rings.length
     last = t
     const [left, right] = policy({
       posts: posts.map((x) => x / width),

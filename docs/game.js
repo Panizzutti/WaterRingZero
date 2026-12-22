@@ -1,8 +1,8 @@
-import { create, random, press, step, orient, HZ, W, H } from './physics.js'
+import { create, press, step, orient, HZ, W, H } from './physics.js'
 import { renderer } from './render.js'
-import { shuffle } from './layout.js'
-import { nextDecision } from './planner.js?v=3'
-import results from './results.js?v=3'
+import { shuffle, shapes } from './layout.js?v=4'
+import { nextDecision } from './planner.js?v=4'
+import results from './results.js?v=4'
 import { makeClock } from './clock.js'
 
 const $ = (s) => document.querySelector(s)
@@ -12,6 +12,7 @@ const draw = renderer($('#water'), $('#objects'))
 const audio = $('#sound'),
   dialog = $('dialog'),
   lab = $('#lab'),
+  settings = $('#settings'),
   agent = $('#agent')
 const held = [null, null],
   modifiers = new Set(),
@@ -22,6 +23,10 @@ let env,
   bot,
   pending,
   policyOnly = false,
+  deep = false,
+  config = {},
+  seed,
+  thinking = 0,
   shuffled = false,
   strokes = 0,
   agentStart = 0,
@@ -83,7 +88,7 @@ function hint() {
     ? (policyOnly ? 'Policy only' : 'Agent playing') + ' · Tap a pump to take over.'
     : mode
       ? 'Tap higher for a stronger jet, lower for a gentler one.'
-      : 'Tap the pumps to land all six rings on the pegs.'
+      : 'Tap the pumps to land all ' + env.rings.length + ' rings on the pegs.'
   agent.ariaPressed = String(!!bot)
   $('#agent span').textContent = bot ? 'Stop agent' : 'Watch agent'
   modes.forEach((b, i) => (b.ariaPressed = String(i === mode)))
@@ -98,10 +103,16 @@ function ui() {
     el.classList.toggle('covered', covered)
   })
 }
-function reset() {
+function reset(reuse = false) {
   stopAgent()
-  const seed = Math.floor(Math.random() * 2 ** 32)
-  env = create(seed, shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {})
+  if (reuse !== true) {
+    seed = Math.floor(Math.random() * 2 ** 32)
+    config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {}
+  }
+  env = create(seed, config)
+  thinking = 0
+  $('#target').textContent = '/ ' + env.rings.length
+  showTank()
   const glass = $('#tank')
   const border = $('#seal')
   const shape = env.layout?.points
@@ -109,10 +120,6 @@ function reset() {
     .join(',')
   glass.style.clipPath = shape ? 'polygon(' + shape + ')' : ''
   border.style.clipPath = glass.style.clipPath
-  $('.hud').style.setProperty(
-    '--inset',
-    shape ? Math.min(28, (env.layout.top / W) * 100) + '%' : '3cqw',
-  )
   strokes = 0
   lastStroke = -Infinity
   if (first) {
@@ -148,7 +155,7 @@ function fire(i, power) {
   strokes++
   if (bot)
     $('#hint').textContent =
-      (policyOnly ? 'Policy' : 'Planner') +
+      (policyOnly ? 'Policy' : deep ? 'Search' : 'Planner') +
       ' · ' +
       strokes +
       (strokes === 1 ? ' press' : ' presses') +
@@ -170,6 +177,7 @@ function stopAgent() {
   bot = null
   pending = null
   policyOnly = false
+  deep = false
 }
 function requestPlan(ahead) {
   pending = null
@@ -178,6 +186,7 @@ function requestPlan(ahead) {
     ahead,
     adjustable: !!mode,
     policyOnly,
+    deep,
     seed: ahead === 0 ? Math.floor(Math.random() * 2 ** 32) : undefined,
   })
 }
@@ -198,11 +207,14 @@ function tick() {
   if (env.count > was) tone(580 + env.count * 80, 1100, 0.065, 0.24)
   if (env.won) {
     const record = best(),
-      pb = !shuffled && !assisted && (!record || env.tick < record)
+      pb = !shuffled && !env.tilt && !env.pitch && !assisted && (!record || env.tick < record)
     if (pb) value('best' + mode, env.tick)
-    $('#result').textContent = bot ? 'Agent cleared it!' : pb ? 'New best!' : 'All six landed!'
+    $('#result').textContent = bot ? 'Agent cleared it!' : pb ? 'New best!' : 'All landed!'
     $('#elapsed').textContent = time(env.tick) + '.' + Math.floor(((env.tick % HZ) * 10) / HZ)
-    $('#total').textContent = strokes + (strokes === 1 ? ' press' : ' presses')
+    $('#total').textContent =
+      strokes +
+      (strokes === 1 ? ' press' : ' presses') +
+      (thinking ? ' · ' + thinking.toFixed(1) + 's planning' : '')
     $('#finish').hidden = false
     stopAgent()
     hint()
@@ -211,7 +223,7 @@ function tick() {
   }
 }
 function frame(now) {
-  if (!dialog.open && !lab.open && !document.hidden) {
+  if (!dialog.open && !lab.open && !settings.open && !document.hidden) {
     const dt = clock(now)
     for (let i = 0; i < 2; i++) {
       buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
@@ -228,7 +240,7 @@ function tapPower(button, clientY) {
   return 1 - 0.65 * fraction
 }
 function down(i, source, power) {
-  if (held[i] !== null || dialog.open || lab.open || env.won) return
+  if (held[i] !== null || dialog.open || lab.open || settings.open || env.won) return
   if (bot) {
     stopAgent()
     hint()
@@ -263,7 +275,7 @@ buttons.forEach((b, i) => {
 })
 const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
-  if (dialog.open || lab.open || e.altKey || e.ctrlKey || e.metaKey) return
+  if (dialog.open || lab.open || settings.open || e.altKey || e.ctrlKey || e.metaKey) return
   if (mode && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
     e.preventDefault()
     modifiers.add(e.code)
@@ -296,7 +308,7 @@ modes.forEach(
   (b, i) =>
     (b.onclick = () => {
       if (i === mode) return
-      if (active || bot) reset()
+      if (active || bot) reset(true)
       clear()
       mode = i
       hint()
@@ -311,13 +323,13 @@ $('#classic').onclick = () => {
   reset()
 }
 for (const [label, key] of [
-  ['Previous policy', 'original'],
-  ['New policy', 'trained'],
-  ['With planning', 'planned'],
+  ['Linear', 'original'],
+  ['Neural', 'trained'],
+  ['Planner', 'planned'],
 ]) {
   const row = $('#scores').insertRow()
-  const { wins, seconds, presses } = results[key]
-  for (const entry of [label, wins, seconds.toFixed(1) + ' s', presses.toFixed(1)])
+  const { classic, shuffle, seconds, presses } = results[key]
+  for (const entry of [label, classic, shuffle, seconds.toFixed(1) + ' s', presses.toFixed(1)])
     row.insertCell().textContent = entry
 }
 $('#training').onclick = () => {
@@ -327,12 +339,14 @@ $('#training').onclick = () => {
   clock(null)
 }
 $('#back').onclick = () => lab.close()
-function watch(only) {
+function watch(only, search = false) {
   lab.close()
-  reset()
+  reset(true)
+  deep = search
   policyOnly = only
   toggleAgent()
 }
+$('#deep').onclick = () => watch(false, true)
 $('#plain').onclick = () => watch(true)
 $('#planned').onclick = () => watch(false)
 agent.onclick = toggleAgent
@@ -344,8 +358,16 @@ function toggleAgent() {
     clear()
     assisted = true
     agentStart = env.tick
-    bot = new Worker(new URL('./agent-worker.js?v=3', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=4', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
+      if (data.ms !== undefined) {
+        thinking = data.ms / 1000
+        $('#hint').textContent =
+          (data.solved ? 'Plan found' : 'Using live planner') +
+          ' · ' +
+          thinking.toFixed(1) +
+          's search'
+      }
       pending = data
       if (!active) clock(null)
       active = true
@@ -358,6 +380,95 @@ function toggleAgent() {
     requestPlan(0)
   }
   hint()
+  if (deep) $('#hint').textContent = 'Searching for a short solution… Tap a pump to take over.'
+}
+const radians = Math.PI / 180
+const degrees = (x) => Math.round(x / radians)
+const family = $('#family')
+function showTank() {
+  const name = env.layout?.name ?? 'Classic'
+  $('#options span').textContent =
+    env.tilt || env.pitch || env.layout ? name + ' · ' + degrees(env.tilt) + '°' : 'Tank & tilt'
+  $('#spec').textContent =
+    name +
+    ' · ' +
+    env.rings.length +
+    ' rings · ' +
+    Math.round(env.posts[1] - env.posts[0]) +
+    ' mm between pegs'
+}
+for (const name of shapes) family.add(new Option(name, name))
+for (const name of ['Classic', ...shapes]) {
+  const button = document.createElement('button')
+  button.title = name
+  button.setAttribute('aria-label', name + ' shape')
+  const points =
+    name === 'Classic'
+      ? [
+          [0, 0],
+          [W, 0],
+          [W, H],
+          [0, H],
+        ]
+      : shuffle(121, name).layout.points
+  button.innerHTML =
+    '<svg viewBox="0 0 160 134"><polygon points="' +
+    points.map(([x, y]) => x + ',' + (H - y)).join(' ') +
+    '"/></svg>'
+  button.onclick = () => {
+    family.value = name
+    family.onchange()
+  }
+  $('#profiles').append(button)
+}
+function angles() {
+  for (const key of ['roll', 'pitch']) $('#' + key + 'Value').textContent = $('#' + key).value + '°'
+}
+family.onchange = () =>
+  [...$('#profiles').children].forEach(
+    (b, i) => (b.ariaPressed = String(i === family.selectedIndex)),
+  )
+$('#roll').oninput = $('#pitch').oninput = angles
+$('#options').onclick = () => {
+  clear()
+  family.value = env.layout?.name ?? 'Classic'
+  family.onchange()
+  $('#roll').value = degrees(env.tilt)
+  $('#pitch').value = degrees(env.pitch)
+  angles()
+  settings.showModal()
+  clock(null)
+}
+$('#upright').onclick = () => {
+  $('#roll').value = $('#pitch').value = 0
+  angles()
+}
+$('#apply').onclick = () => {
+  settings.close()
+  const changed = family.value !== (env.layout?.name ?? 'Classic')
+  if (changed) {
+    shuffled = family.value !== 'Classic'
+    config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32), family.value) : {}
+  }
+  for (const [key, id] of [
+    ['tilt', 'roll'],
+    ['pitch', 'pitch'],
+  ]) {
+    const v = Number($('#' + id).value)
+    config[key] = v === degrees(env[key]) && v !== 0 ? env[key] : v * radians
+  }
+  if (changed || env.won) {
+    reset(true)
+    return
+  }
+  if (config.tilt !== env.tilt || config.pitch !== env.pitch) {
+    stopAgent()
+    env.tilt = config.tilt
+    env.pitch = config.pitch
+    if (active) assisted = true
+    showTank()
+    hint()
+  }
 }
 reset()
 requestAnimationFrame(frame)

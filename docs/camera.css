@@ -1,0 +1,102 @@
+article {
+  position: relative;
+  width: min(94vw, 510px);
+  background: #fffbea;
+  border-radius: 26px;
+  padding: 20px;
+  box-shadow: 0 12px 30px #103d5622;
+  font: 15px/1.35 system-ui;
+}
+article a {
+  font-weight: bold;
+  color: #18546a;
+  text-decoration: none;
+}
+article h1 {
+  font: italic 38px Sport;
+  transform: none;
+  letter-spacing: 0;
+  margin-top: 12px;
+}
+p {
+  margin: 10px 0;
+}
+.row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.row > :not([hidden]) {
+  flex: 1;
+  background: #d7eae1;
+  border-radius: 19px;
+  padding: 11px 2px;
+  text-align: center;
+  cursor: pointer;
+  font: 16px Barlow;
+  border: 0;
+  color: var(--ink);
+}
+.row #live,
+.row #move,
+.row [aria-pressed="true"] {
+  color: white;
+  background: var(--ink);
+}
+#preview {
+  position: relative;
+  margin: 14px 0 0;
+  background: #124867;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#preview canvas,
+video {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  touch-action: none;
+}
+#preview video {
+  aspect-ratio: 6/5;
+  object-fit: contain;
+}
+#preview [hidden] {
+  display: none;
+}
+#guide,
+small {
+  display: block;
+  font-size: 13px;
+  color: #355667;
+}
+#action {
+  display: block;
+  font: 24px Sport;
+  text-align: center;
+  margin: 10px;
+}
+#status {
+  font-weight: 600;
+  font-size: 14px;
+}
+small {
+  margin-top: 16px;
+}
+
+details {
+  margin-top: 16px;
+  font-size: 14px;
+}
+summary {
+  font-weight: bold;
+  cursor: pointer;
+}
+@media (max-width: 360px) {
+  .row > :not([hidden]) {
+    font-size: 14px;
+    min-width: 0;
+  }
+}

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import { create, HZ, press, step } from '../docs/physics.js'
 import { shuffle } from '../docs/layout.js'
 import { planner, nextDecision, policyPlayer } from '../docs/planner.js'
-import fixed from './start/fixed.js'
-import variable from './start/variable.js'
+import fixed from './linear/fixed.js'
+import variable from './linear/variable.js'
 import { writeFileSync } from 'node:fs'
 
 function trial(seed, mixed, adjustable, variant) {

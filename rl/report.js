@@ -19,6 +19,8 @@ for (const key of ['original', 'trained', 'planned']) {
   })
   const avg = (field) => games.reduce((sum, g) => sum + g[field], 0) / games.length
   report[key] = {
+    classic: games.slice(0, 128).filter((g) => g.won).length,
+    shuffle: games.slice(128).filter((g) => g.won).length,
     wins: games.filter((g) => g.won).length,
     seconds: avg('ticks') / HZ,
     presses: avg('presses'),

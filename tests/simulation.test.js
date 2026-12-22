@@ -183,8 +183,8 @@ test('shuffle moves each nozzle, changes the outline and keeps rings inside the 
     assert.deepEqual(shuffle(seed), params)
     const e = create(i, params)
     assert.notEqual(e.jets, e.rightJets)
-    assert(e.jets > e.layout.points[0][0] + 7 && e.rightJets > e.layout.points[0][0] + 7)
-    features.add(e.layout.top)
+    assert(e.jets > e.layout.points[0][0] + 7 && W - e.rightJets < e.layout.points[1][0] - 7)
+    features.add(JSON.stringify(e.layout.points))
     for (let t = 0; t < 4 * HZ; t++) {
       if (t % 60 === 0) press(e, t % 120 === 0 ? 0 : 1)
       step(e)
@@ -221,4 +221,39 @@ test('planner waits on a complete stack and spaces every press across both pumps
     assert.equal(pick(complete), null)
     assert(nextDecision({ recovery: true }) >= 0.2 * HZ)
   }
+})
+
+import { shapes, chamber } from '../docs/layout.js'
+test('all chamber families fit their rings and two jets, with variable inclination', () => {
+  const counts = new Set()
+  for (const shape of shapes) {
+    for (let i = 1; i <= 128; i++) {
+      const options = shuffle(i, shape)
+      const e = create(i, options)
+      counts.add(e.rings.length)
+      assert(e.jets >= e.layout.points[0][0] + 7.99)
+      assert(W - e.rightJets <= e.layout.points[1][0] - 7.99)
+      assert(e.tip > e.base + 26)
+      for (const r of e.rings) {
+        for (const wall of e.layout.walls)
+          assert(wall.nx * r.x + wall.ny * r.y - wall.offset >= R + T)
+        for (const q of e.rings)
+          if (q !== r) assert(Math.hypot(q.x - r.x, q.y - r.y) >= 2 * (R + T))
+      }
+    }
+  }
+  assert.deepEqual([...counts].sort(), [4, 5, 6, 7, 8])
+  assert.throws(() =>
+    chamber([
+      [0, 0],
+      [100, 0],
+      [80, 40],
+      [100, 90],
+      [0, 90],
+    ]),
+  )
+  const e = single(80, 100)
+  e.pitch = 0.25
+  run(e, 36)
+  assert(e.rings[0].z > 0)
 })

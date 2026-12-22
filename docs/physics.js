@@ -31,7 +31,12 @@ function stream(x, y, lean) {
   const feed = 0.5 + 0.5 * Math.tanh((x - core) / width)
   const sink = 0.5 + 0.5 * Math.tanh((x - 89) / 34)
   return (
-    32 * (feed - sink) * edge(x, 9) * edge(W - x, 12) * edge(H - y, 15) * (0.65 + 0.35 * edge(y, 17))
+    32 *
+    (feed - sink) *
+    edge(x, 9) *
+    edge(W - x, 12) *
+    edge(H - y, 15) *
+    (0.65 + 0.35 * edge(y, 17))
   )
 }
 const stride = W + 1
@@ -68,8 +73,8 @@ export function flow(env, x, y, out = {}) {
   x = clamp(x, 0, W - 0.001)
   y = clamp(y, 0, H - 0.001)
   out.u = out.v = 0
-  current(env.pumps[0], clamp(x + JET - env.jets, 0, W - 0.001), y, 1, out)
-  current(env.pumps[1], clamp(x - JET + env.rightJets, 0.001, W), y, -1, out)
+  current(env.pumps[0], clamp(x + JET - env.jets - y * env.slopes[0], 0, W - 0.001), y, 1, out)
+  current(env.pumps[1], clamp(x - JET + env.rightJets - y * env.slopes[1], 0.001, W), y, -1, out)
   if (env.layout) {
     // Divert flow tangentially as a sloping wall is approached.
     for (const { nx, ny, offset } of env.layout.walls) {
@@ -92,6 +97,9 @@ export function create(
     gain = 1,
     drag = 0.25,
     tilt = 0,
+    pitch = 0,
+    slopes = [0, 0],
+    base = BASE,
     spacing = 54,
     tip = TIP,
     jets = JET,
@@ -119,12 +127,11 @@ export function create(
   }))
   for (const [i, r] of rings.entries()) {
     orient(r)
-    if (layout && (i === 0 || i === rings.length - 1)) {
-      // The end rings start above the sloping corners of the floor.
-      r.y = layout.rise + R + T + 1
-    }
   }
-  return {
+  const env = {
+    base,
+    pitch,
+    slopes,
     rings,
     posts: [(W - spacing) / 2, (W + spacing) / 2],
     tip,
@@ -142,6 +149,8 @@ export function create(
     rest: 0,
     won: false,
   }
+  if (layout) seedRings(env, rng)
+  return env
 }
 export function press(env, side, power = 1) {
   const p = env.pumps[side]
@@ -266,7 +275,7 @@ function obstacle(a, env) {
   if (a.x > W - 12) wall(a, -1, 0, 0, W - a.x)
   if (a.y < 12) wall(a, 0, 1, 0, a.y)
   if (a.y > H - 12) wall(a, 0, -1, 0, H - a.y)
-  if (env.layout && (a.x < 60 || a.x > W - 60)) {
+  if (env.layout) {
     for (const { nx, ny, offset } of env.layout.walls) {
       const d = nx * a.x + ny * a.y - offset
       if (d < R + T) wall(a, nx, ny, 0, d)
@@ -274,7 +283,7 @@ function obstacle(a, env) {
   }
   if (a.z < 0) wall(a, 0, 0, 1, DEPTH / 2 + a.z)
   else wall(a, 0, 0, -1, DEPTH / 2 - a.z)
-  if (a.y < BASE - 14 || a.y > env.tip + 13) return
+  if (a.y < env.base - 14 || a.y > env.tip + 13) return
   const q = a.x - env.posts[a.x < W / 2 ? 0 : 1]
   if (Math.abs(q) > 26) return
   // Peg is a vertical capsule, foot is a solid circular disc with rounded rim.
@@ -290,11 +299,11 @@ function obstacle(a, env) {
     const y = c * a.ay + s * a.by,
       py = y + a.y
     if (rs < (PEG + T) ** 2) {
-      const dy = py - clamp(py, BASE, env.tip),
+      const dy = py - clamp(py, env.base, env.tip),
         d = Math.sqrt(rs + dy * dy)
       if (d < PEG + T && d > 1e-9) contact(a, null, x, y, z, px / d, dy / d, pz / d, PEG + T - d)
     }
-    const dy = py - BASE
+    const dy = py - env.base
     if (Math.abs(dy) < T + LIP) {
       const radial = Math.sqrt(rs),
         dr = Math.max(0, radial - FOOT + LIP)
@@ -370,10 +379,10 @@ function pair(a, b) {
   }
 }
 const local = {}
-function integrate(r, env, gx, gy) {
+function integrate(r, env, gx, gy, gz, ux, uy, uz) {
   let fx = gx,
     fy = gy,
-    fz = 0,
+    fz = gz,
     tx = 0,
     ty = 0,
     tz = 0
@@ -406,10 +415,14 @@ function integrate(r, env, gx, gy) {
   r.vy += fy
   r.vz += fz
   // Broadside alignment from the pressure difference during settling.
-  const m = DT * 155 * r.ny * clamp(-r.vy / 45, 0, 1)
-  r.wx = 0.97 * (r.wx + tx * INV_I - m * r.nz)
-  r.wy = 0.97 * (r.wy + ty * INV_I)
-  r.wz = 0.97 * (r.wz + tz * INV_I + m * r.nx)
+  const m =
+    DT *
+    155 *
+    (r.nx * ux + r.ny * uy + r.nz * uz) *
+    clamp(-(r.vx * ux + r.vy * uy + r.vz * uz) / 45, 0, 1)
+  r.wx = 0.97 * (r.wx + tx * INV_I + m * (r.ny * uz - r.nz * uy))
+  r.wy = 0.97 * (r.wy + ty * INV_I + m * (r.nz * ux - r.nx * uz))
+  r.wz = 0.97 * (r.wz + tz * INV_I + m * (r.nx * uy - r.ny * ux))
   const spin = r.wx * r.nx + r.wy * r.ny + r.wz * r.nz
   r.wx -= spin * r.nx
   r.wy -= spin * r.ny
@@ -436,10 +449,14 @@ export function step(env) {
     updatePump(p)
   }
   const rings = env.rings,
-    gx = Math.sin(env.tilt) * env.gravity * DT,
-    gy = -Math.cos(env.tilt) * env.gravity * DT
+    ux = -Math.sin(env.tilt) * Math.cos(env.pitch),
+    uy = Math.cos(env.tilt) * Math.cos(env.pitch),
+    uz = -Math.sin(env.pitch),
+    gx = -ux * env.gravity * DT,
+    gy = -uy * env.gravity * DT,
+    gz = -uz * env.gravity * DT
   let speed = 0
-  for (const r of rings) speed = Math.max(speed, integrate(r, env, gx, gy))
+  for (const r of rings) speed = Math.max(speed, integrate(r, env, gx, gy, gz, ux, uy, uz))
   const steps = speed > 225 ? 2 : 1
   for (let sub = 0; sub < steps; sub++) {
     const dt = DT / steps
@@ -474,7 +491,34 @@ function solve(env, rings) {
     const k = r.x < W / 2 ? 0 : 1,
       x = env.posts[k] - r.x
     const y = Math.abs(r.ny) > 1e-6 ? (r.nz * r.z - r.nx * x) / r.ny : Infinity
-    r.peg = x * x + y * y + r.z * r.z < R * R && r.y + y < env.tip && r.y + y > BASE ? k : -1
+    r.peg = x * x + y * y + r.z * r.z < R * R && r.y + y < env.tip && r.y + y > env.base ? k : -1
     if (r.peg >= 0) env.count++
+  }
+}
+
+// Pack loose rings low in the tank with room for their entire bounding
+// spheres. Use the same tests for asymmetric or user-specified polygons.
+function seedRings(env, rng) {
+  const reach = R + T
+  const fits = (x, y) =>
+    env.layout.walls.every((w) => w.nx * x + w.ny * y - w.offset >= reach) &&
+    env.posts.every((p) => Math.abs(p - x) > reach + 12 || y < env.base - 14 || y > env.tip + 14) &&
+    placed.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 >= (2 * reach) ** 2)
+  const placed = []
+  for (const r of env.rings) {
+    let found = false
+    for (let y = reach + 0.5; y < H - reach && !found; y += 3) {
+      const start = reach + rng() * 4
+      for (let x = start; x < W - reach; x += 3) {
+        const px = placed.length % 2 ? W - x : x,
+          py = y + rng() * 3
+        if (py > H - reach || !fits(px, py)) continue
+        Object.assign(r, { x: px, y: py })
+        placed.push(r)
+        found = true
+        break
+      }
+    }
+    if (!found) throw Error('Chamber too small for this many rings')
   }
 }
