@@ -1,58 +1,61 @@
-import { create, random, HZ, step, press } from '../docs/physics.js'
-import { shuffle } from '../docs/layout.js'
-import { observe, controller, INTERVAL } from '../docs/policy.js'
-import { planner, nextDecision } from '../docs/planner.js'
-import fixed from '../docs/fixed.js'
-import variable from '../docs/variable.js'
+// The same ring starts and layouts for every model, with the game's decision
+// clock and global minimum between presses. Timings are simulation seconds.
 import assert from 'node:assert/strict'
+import { create, HZ, press, step } from '../docs/physics.js'
+import { shuffle } from '../docs/layout.js'
+import { planner, nextDecision, policyPlayer } from '../docs/planner.js'
+import fixed from './start/fixed.js'
+import variable from './start/variable.js'
+import { writeFileSync } from 'node:fs'
 
-// Both runs see the same rings and toy. The original controller is replayed
-// for comparison, including its historical simultaneous actions.
-function run(seed, layout, adjustable, planning) {
-  const env = create(seed, layout)
-  const act = planning
-    ? planner(adjustable, seed)
-    : controller(adjustable ? variable : fixed, random(seed))
-  const times = []
-  let due = 0
+function trial(seed, mixed, adjustable, variant) {
+  const env = create(seed, mixed ? shuffle(seed * 7919) : {})
+  const policyOnly = variant !== 'planned'
+  const weights = variant === 'original' ? (adjustable ? variable : fixed) : undefined
+  const act = policyOnly ? policyPlayer(adjustable, seed, weights) : planner(adjustable, seed)
+  let due = 0,
+    last = -Infinity,
+    presses = 0
   while (!env.won && env.tick < 45 * HZ) {
-    if (planning && env.tick === due) {
-      const a = act(env)
-      due += nextDecision(a)
-      if (a) {
-        assert(!times.length || env.tick - times.at(-1) >= HZ / 5)
-        assert(press(env, a.side, a.power))
-        times.push(env.tick)
+    if (env.tick === due) {
+      const action = act(env)
+      due += nextDecision(action, policyOnly)
+      if (action) {
+        assert(env.tick - last >= HZ / 5)
+        assert(action.power >= 0.35 && action.power <= 1 && (adjustable || action.power === 1))
+        assert(press(env, action.side, action.power))
+        last = env.tick
+        presses++
       }
-    } else if (!planning && env.tick % INTERVAL === 0) {
-      act(observe(env)).forEach((power, i) => {
-        if (press(env, i, power)) times.push(env.tick)
-      })
     }
     step(env)
   }
-  return { seed, time: env.tick / HZ, won: env.won, count: times.length }
+  return { seed, won: env.won, ticks: env.tick, presses }
 }
-const n = Number(process.argv[2] || 20)
-for (const mix of [false, true])
-  for (const mode of ['fixed', 'variable']) {
-    if (process.argv[3] && process.argv[3] !== mode) continue
-    for (const planning of [false, true]) {
-      const results = []
-      for (let i = 0; i < n; i++) {
-        const seed = 44001 + i
-        const result = run(seed, mix ? shuffle(seed * 7919) : {}, mode === 'variable', planning)
-        results.push(result)
-        if (process.env.VERBOSE) console.error(result)
-      }
-      const average = (k) => (results.reduce((a, b) => a + b[k], 0) / n).toFixed(2)
-      console.log(
-        mix ? 'Shuffle' : 'Classic',
-        mode,
-        planning ? 'planner' : 'original',
-        results.filter((x) => x.won).length + '/' + n,
-        average('time'),
-        average('count'),
-      )
-    }
+
+const n = Number(process.argv[2] || 64)
+const group = process.argv[3]
+const first = Number(process.argv[4] || 320001)
+for (const name of ['classic-fixed', 'classic-variable', 'shuffle-fixed', 'shuffle-variable']) {
+  if (group && group !== name) continue
+  const runs = {}
+  for (const variant of ['original', 'trained', 'planned']) {
+    const results = Array.from({ length: n }, (_, i) =>
+      trial(first + i, name.startsWith('shuffle'), name.endsWith('variable'), variant),
+    )
+    runs[variant] = results
+    const mean = (k) => results.reduce((a, r) => a + r[k], 0) / n
+    console.log(
+      name,
+      variant,
+      results.filter((r) => r.won).length + '/' + n,
+      (mean('ticks') / HZ).toFixed(2),
+      mean('presses').toFixed(2),
+    )
   }
+  if (first === 320001 && n === 64)
+    writeFileSync(
+      new URL('./results/' + name + '.json', import.meta.url),
+      JSON.stringify(runs) + '\n',
+    )
+}

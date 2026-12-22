@@ -42,7 +42,7 @@ body:before {
 }
 main {
   position: relative;
-  width: min(94vw, 63svh, 600px);
+  width: min(94vw, 59svh, 600px);
   container-type: inline-size;
 }
 button {
@@ -283,7 +283,7 @@ canvas {
   display: none;
 }
 main.variable {
-  width: min(96vw, 56svh, 600px);
+  width: min(96vw, 52svh, 600px);
 }
 .variable .pump button {
   height: 39cqw;
@@ -534,4 +534,114 @@ main:not(.shuffled) #classic,
 }
 #total {
   font-size: 3.7cqw;
+}
+#training {
+  margin: 0 auto;
+  padding: 2.4cqw 0 1cqw;
+  display: flex;
+  gap: 0.32em;
+  align-items: center;
+  font-size: max(13px, 3.2cqw);
+}
+#training span {
+  margin-left: 0.4em;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+#lab {
+  width: min(94vw, 435px);
+  max-width: none;
+  padding: 21px;
+  font-size: 15px;
+  text-align: left;
+  overscroll-behavior: contain;
+}
+#lab p {
+  margin: 12px 0;
+}
+#lab h3 {
+  margin: 17px 0 6px;
+  font: italic 24px Sport;
+}
+#back {
+  position: absolute;
+  right: 12px;
+  top: 15px;
+  padding: 10px;
+}
+#lab table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: right;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#lab :is(td, th) {
+  padding: 6px 4px;
+  border-bottom: 1px solid #113d5633;
+}
+#lab :is(td, th):first-child {
+  text-align: left;
+}
+#lab tbody tr:last-child {
+  background: #cef0df;
+  font-weight: bold;
+}
+#lab .fine {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #355a65;
+}
+.watch {
+  display: flex;
+  gap: 7px;
+  margin: 18px 0 12px;
+}
+.watch button {
+  flex: 1;
+  background: #d9eae1;
+  border-radius: 24px;
+  padding: 12px 4px;
+  font:
+    16px Barlow,
+    sans-serif;
+}
+#planned {
+  color: white;
+  background: var(--ink);
+}
+#lab a {
+  display: block;
+  text-align: center;
+  font-size: 13px;
+}
+@media (max-width: 360px) {
+  #lab {
+    padding: 15px;
+  }
+  #lab table {
+    font-size: 12px;
+  }
+  .watch button {
+    font-size: 14px;
+  }
+}
+@media (max-height: 740px) {
+  main {
+    width: min(94vw, 57svh);
+  }
+  #training {
+    padding: 1.7cqw 0;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  main {
+    width: 63svh;
+  }
+  #training {
+    font-size: max(11px, 3.7cqw);
+  }
+}
+@media (max-height: 610px) {
+  body { padding-block: 4px }
 }

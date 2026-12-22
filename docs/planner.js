@@ -1,12 +1,21 @@
 import { HZ, W, press, step, random } from './physics.js?v=2'
-import { controller, observe } from './policy.js'
-import fixed from './fixed.js'
-import variable from './variable.js'
+import { controller, observe, INTERVAL } from './policy.js'
+import fixed from './fixed.js?v=3'
+import variable from './variable.js?v=3'
 
 // Evaluate a short stroke followed by free motion. The simulated agent can
 // see depth and velocity for predictions. Hardware only has the 2D policy.
 const CADENCE = Math.round(HZ * 0.4)
-export function nextDecision(action) {
+export function policyPlayer(adjustable, seed, weights = adjustable ? variable : fixed) {
+  const decide = controller(weights, random(seed), { singleStroke: true })
+  return (env) => {
+    const [left, right] = decide(observe(env))
+    return left ? { side: 0, power: left } : right ? { side: 1, power: right } : null
+  }
+}
+
+export function nextDecision(action, policyOnly = false) {
+  if (policyOnly) return INTERVAL
   return action?.recovery ? Math.round(HZ * 0.25) : CADENCE
 }
 
@@ -36,7 +45,7 @@ function predict(env, action, follow) {
   return score
 }
 export function planner(adjustable, seed = 1) {
-  const prior = controller(adjustable ? variable : fixed, random(seed))
+  const prior = controller(adjustable ? variable : fixed, random(seed), { singleStroke: true })
   const rng = random(seed * 31)
   const tracks = []
   let idle = 0,
@@ -77,9 +86,9 @@ export function planner(adjustable, seed = 1) {
           side,
           power: stalled
             ? 0.72 + rng() * 0.26
-            : proposal[side] > 0.68 && proposal[side] < 0.94
+            : proposal[side] > 0 && proposal[side] < 0.98
               ? proposal[side]
-              : 0.79,
+              : 0.74,
         })
       }
     }
@@ -96,30 +105,28 @@ export function planner(adjustable, seed = 1) {
       }
     }
     if (!choice) {
-      for (const action of actions) {
-        let score = predict(env, action, null)
-        if (action) {
-          score -= 0.2 + (action.side === previous ? 0.075 : 0)
-          if (proposal[action.side]) score += 0.045
-        } else if (idle > 0) score -= 0.26 * idle
-        if (score > best) {
-          best = score
-          choice = action
-        }
-      }
-      // A low ring may need a second pulse before it clears the tip.
-      // Only spend extra search time on pairs after progress has stalled.
-      if (stalled && best < 3.4 * env.count + 2) {
-        for (const first of actions) {
-          if (!first || first.power !== 1) continue
+      // Compare waiting and pressing. Extend the three most promising starts
+      // by one stroke, then reconsider the follow-up at the next observation.
+      const ranked = actions
+        .map((action) => {
+          const cost = action
+            ? 0.16 + (action.side === previous ? 0.055 : 0) - (proposal[action.side] ? 0.1 : 0)
+            : 0.22 * idle
+          const score = predict(env, action, null) - cost
+          return { action, cost, score }
+        })
+        .sort((a, b) => b.score - a.score)
+      best = ranked[0].score
+      choice = ranked[0].action
+      if (best < 20) {
+        for (const first of ranked.slice(0, 3)) {
           for (const side of [0, 1]) {
-            if (side === first.side && previous === side && streak >= 2) continue
-            const follow = { side, power: adjustable ? 0.65 + rng() * 0.35 : 1 }
-            const score = predict(env, first, follow) - 0.43
+            if (side === first.action?.side && previous === side && streak >= 2) continue
+            const follow = { side, power: adjustable && stalled ? 0.65 + rng() * 0.35 : 1 }
+            const score = predict(env, first.action, follow) - first.cost - 0.2
             if (score > best) {
               best = score
-              choice = first
-              next = follow
+              choice = first.action
             }
           }
         }

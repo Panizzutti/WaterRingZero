@@ -1,0 +1,187 @@
+{
+  "mode": "variable",
+  "generations": 24,
+  "population": 16,
+  "shared": 4,
+  "unique": 8,
+  "validation": 32,
+  "base": 200000,
+  "selected": 16,
+  "training": [
+    {
+      "generation": 0,
+      "reward": -3.270949074074206,
+      "wins": 20,
+      "seconds": 18.12083333333333,
+      "presses": 37.34375
+    },
+    {
+      "generation": 1,
+      "reward": -0.31361689814827776,
+      "wins": 26,
+      "seconds": 17.296701388888888,
+      "presses": 40.84375
+    },
+    {
+      "generation": 2,
+      "reward": -1.7258333333336435,
+      "wins": 23,
+      "seconds": 17.4359375,
+      "presses": 33.9375
+    },
+    {
+      "generation": 3,
+      "reward": 0.20011574074036087,
+      "wins": 23,
+      "seconds": 16.45833333333333,
+      "presses": 33.75
+    },
+    {
+      "generation": 4,
+      "reward": -3.256209490741208,
+      "wins": 21,
+      "seconds": 18.360069444444445,
+      "presses": 37.71875
+    },
+    {
+      "generation": 5,
+      "reward": -0.6397164351855036,
+      "wins": 25,
+      "seconds": 17.130208333333336,
+      "presses": 39.4375
+    },
+    {
+      "generation": 6,
+      "reward": -0.8468865740744811,
+      "wins": 25,
+      "seconds": 17.491145833333334,
+      "presses": 38.375
+    },
+    {
+      "generation": 7,
+      "reward": -2.684502314815086,
+      "wins": 22,
+      "seconds": 17.904513888888886,
+      "presses": 40.09375
+    },
+    {
+      "generation": 8,
+      "reward": -1.7223495370372253,
+      "wins": 21,
+      "seconds": 17.165625,
+      "presses": 38.0625
+    },
+    {
+      "generation": 9,
+      "reward": 0.7204340277776224,
+      "wins": 23,
+      "seconds": 15.535763888888887,
+      "presses": 35.1875
+    },
+    {
+      "generation": 10,
+      "reward": 1.5782465277774924,
+      "wins": 25,
+      "seconds": 14.670659722222222,
+      "presses": 35.34375
+    },
+    {
+      "generation": 11,
+      "reward": 0.13914351851828077,
+      "wins": 25,
+      "seconds": 16.292881944444442,
+      "presses": 40.4375
+    },
+    {
+      "generation": 12,
+      "reward": 1.1481597222221833,
+      "wins": 24,
+      "seconds": 15.364236111111111,
+      "presses": 38.34375
+    },
+    {
+      "generation": 13,
+      "reward": 0.3647337962959656,
+      "wins": 24,
+      "seconds": 16.734375,
+      "presses": 38.625
+    },
+    {
+      "generation": 14,
+      "reward": -0.5350057870373317,
+      "wins": 24,
+      "seconds": 16.98072916666667,
+      "presses": 42.21875
+    },
+    {
+      "generation": 15,
+      "reward": -2.310480324074479,
+      "wins": 22,
+      "seconds": 17.275868055555556,
+      "presses": 42.9375
+    },
+    {
+      "generation": 16,
+      "reward": 4.14785300925912,
+      "wins": 28,
+      "seconds": 13.597048611111113,
+      "presses": 34.34375
+    },
+    {
+      "generation": 17,
+      "reward": 0.012285879629397645,
+      "wins": 25,
+      "seconds": 16.186979166666667,
+      "presses": 43.21875
+    },
+    {
+      "generation": 18,
+      "reward": 2.111030092592488,
+      "wins": 27,
+      "seconds": 15.382118055555555,
+      "presses": 38.3125
+    },
+    {
+      "generation": 19,
+      "reward": 2.990474537036977,
+      "wins": 26,
+      "seconds": 14.273611111111112,
+      "presses": 37.3125
+    },
+    {
+      "generation": 20,
+      "reward": 1.2895833333330584,
+      "wins": 24,
+      "seconds": 15.129513888888887,
+      "presses": 38.28125
+    },
+    {
+      "generation": 21,
+      "reward": -1.0060243055556986,
+      "wins": 22,
+      "seconds": 16.522916666666667,
+      "presses": 41.0625
+    },
+    {
+      "generation": 22,
+      "reward": 2.446967592592378,
+      "wins": 25,
+      "seconds": 14.532291666666667,
+      "presses": 38.15625
+    },
+    {
+      "generation": 23,
+      "reward": 0.7887326388886231,
+      "wins": 26,
+      "seconds": 15.836805555555557,
+      "presses": 39.15625
+    },
+    {
+      "generation": 24,
+      "reward": 0.14456597222213702,
+      "wins": 24,
+      "seconds": 16.485590277777778,
+      "presses": 40.1875
+    }
+  ]
+}

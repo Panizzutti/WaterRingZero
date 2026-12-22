@@ -11,7 +11,11 @@ try {
     [320, 568],
   ]) {
     const mobile = width < 500
-    const p = await browser.newPage({ viewport: { width, height }, hasTouch: mobile, isMobile: mobile })
+    const p = await browser.newPage({
+      viewport: { width, height },
+      hasTouch: mobile,
+      isMobile: mobile,
+    })
     const errors = []
     p.on('pageerror', (e) => errors.push(String(e)))
     p.on('response', (r) => {
@@ -27,6 +31,16 @@ try {
     assert.equal(await p.locator('h1').textContent(), 'WATERRINGZERO')
     await p.locator('#help').click()
     await p.locator('#close').click()
+    await p.locator('#training').click()
+    await p.screenshot({ path: '.local/lab' + width + '.png' })
+    assert.equal(await p.locator('#scores tr').count(), 3)
+    assert(await p.locator('#lab').evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await p.locator('#plain').click()
+    await p.waitForFunction(() => document.querySelector('#hint').textContent.includes('Policy ·'))
+    await p.locator('#training').click()
+    await p.locator('#planned').click()
+    await p.waitForFunction(() => document.querySelector('#hint').textContent.includes('Planner ·'))
+    await p.locator('#reset').click()
     const start = Date.now()
     if (mobile) await p.locator('#left').tap()
     else await p.keyboard.press('a')

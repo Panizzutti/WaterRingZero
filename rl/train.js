@@ -1,39 +1,118 @@
-// Cross-entropy policy search. Compare candidates on common random numbers
-// and validate the elite mean on separate seeds before checkpointing.
+// Warm-started cross-entropy policy search. Each worker scores full episodes
+// independently. The main thread alone samples weights and selects checkpoints.
 import { writeFileSync } from 'node:fs'
+import { Worker, isMainThread, parentPort } from 'node:worker_threads'
+import { once } from 'node:events'
 import { random } from '../docs/physics.js'
 import { episode } from './env.js'
-const mode = process.argv[2] || 'fixed'
-if (!['fixed', 'variable'].includes(mode)) throw Error('Use fixed or variable')
-const rng = random(129)
-const normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
-let mean = [-0.6, 0.7, 0.5, -0.4, -0.7, -0.15, -0.1, 0.2, 0.6, -0.4, 0.2]
-if (mode === 'variable') mean.push(1, 0.4, 0.15, -0.5, -0.2, -0.25, 0, 0, 0.2, 0, 0)
-let sigma = mean.map(() => 1),
-  best = -Infinity
-function score(w, seed, n) {
-  let sum = 0
-  for (let j = 0; j < n; j++) sum += episode(seed + j, w).reward
-  return sum / n
-}
-for (let g = 0; g < Number(process.argv[3] || 20); g++) {
-  const pool = Array.from({ length: 14 }, () => {
-    const w = mean.map((v, i) => v + normal() * sigma[i])
-    return { w, r: score(w, 2000 + g * 20, 5) }
-  }).sort((a, b) => b.r - a.r)
-  const elite = pool.slice(0, 4)
-  const avg = (fn) => elite.reduce((s, p) => s + fn(p.w), 0) / elite.length
-  mean = mean.map((v, i) => 0.25 * v + 0.75 * avg((w) => w[i]))
-  sigma = sigma.map((v, i) =>
-    Math.max(0.24, 0.4 * v + 0.6 * Math.sqrt(avg((w) => (w[i] - mean[i]) ** 2))),
-  )
-  const val = score(mean, 7000, 16)
-  console.log(mode, g, pool[0].r.toFixed(2), val.toFixed(2))
-  if (val > best) {
-    best = val
-    writeFileSync(
-      new URL('../docs/' + mode + '.js', import.meta.url),
-      'export default ' + JSON.stringify(mean) + '\n',
-    )
+import fixed from './start/fixed.js'
+import variable from './start/variable.js'
+
+const generations = 24,
+  population = 16,
+  shared = 4,
+  unique = 8,
+  validation = 32
+const sequence = (n, fn) => Array.from({ length: n }, (_, i) => fn(i))
+function score({ w, seeds }) {
+  const games = seeds.map((seed) => episode(seed, w, { limit: 24, shuffled: seed % 2 === 1 }))
+  const mean = (key) => games.reduce((sum, r) => sum + Number(r[key]), 0) / games.length
+  return {
+    reward: mean('reward'),
+    wins: mean('won') * games.length,
+    seconds: mean('time'),
+    presses: mean('pushes'),
   }
 }
+
+async function train(mode) {
+  if (!['fixed', 'variable'].includes(mode)) throw Error('Use fixed or variable')
+  const base = mode === 'fixed' ? 100000 : 200000
+  const rng = random(base + 129)
+  const normal = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng())
+  let mean = mode === 'fixed' ? fixed : variable,
+    sigma = mean.map(() => 0.65)
+  const workers = sequence(2, () => new Worker(new URL(import.meta.url)))
+  async function evaluate(jobs) {
+    const results = []
+    let cursor = 0
+    await Promise.all(
+      workers.map(async (worker) => {
+        while (cursor < jobs.length) {
+          const id = cursor++
+          worker.postMessage(jobs[id])
+          const [result] = await once(worker, 'message')
+          results[id] = result
+        }
+      }),
+    )
+    return results
+  }
+  const training = []
+  let best = -Infinity,
+    selected,
+    weights
+  try {
+    for (let g = 0; g <= generations; g++) {
+      if (g > 0) {
+        const start = base + (g - 1) * (shared + population * unique)
+        const jobs = sequence(population, (i) => ({
+          w: mean.map((v, j) => v + normal() * sigma[j]),
+          seeds: [
+            ...sequence(shared, (j) => start + j),
+            ...sequence(unique, (j) => start + shared + i * unique + j),
+          ],
+        }))
+        const scores = await evaluate(jobs)
+        const elite = jobs
+          .map(({ w }, i) => ({ w, ...scores[i] }))
+          .sort((a, b) => b.reward - a.reward)
+          .slice(0, 4)
+        const avg = (fn) => elite.reduce((s, p) => s + fn(p.w), 0) / elite.length
+        mean = mean.map((v, i) => 0.25 * v + 0.75 * avg((w) => w[i]))
+        sigma = sigma.map((v, i) =>
+          Math.max(0.22, 0.4 * v + 0.6 * Math.sqrt(avg((w) => (w[i] - mean[i]) ** 2))),
+        )
+      }
+      const parts = await evaluate(
+        sequence(2, (i) => ({
+          w: mean,
+          seeds: sequence(validation / 2, (j) => base + 50000 + (i * validation) / 2 + j),
+        })),
+      )
+      const row = { generation: g }
+      for (const key of Object.keys(parts[0]))
+        row[key] = (parts[0][key] + parts[1][key]) / (key === 'wins' ? 1 : 2)
+      if (row.reward > best) {
+        best = row.reward
+        selected = g
+        weights = mean
+      }
+      training.push(row)
+      console.log(mode, JSON.stringify(row), 'best', selected)
+    }
+    const report = {
+      mode,
+      generations,
+      population,
+      shared,
+      unique,
+      validation,
+      base,
+      selected,
+      training,
+    }
+    writeFileSync(
+      new URL('./results/' + mode + '.json', import.meta.url),
+      JSON.stringify(report, null, 2) + '\n',
+    )
+    writeFileSync(
+      new URL('../docs/' + mode + '.js', import.meta.url),
+      'export default ' + JSON.stringify(weights) + '\n',
+    )
+  } finally {
+    await Promise.all(workers.map((w) => w.terminate()))
+  }
+}
+if (isMainThread) await train(process.argv[2] || 'fixed')
+else parentPort.on('message', (job) => parentPort.postMessage(score(job)))

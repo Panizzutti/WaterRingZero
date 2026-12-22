@@ -56,49 +56,32 @@ This is a reduced-order water model. It omits fluid feedback from moving rings, 
 
 ## Agent comparison
 
-The browser combines a trained policy with [short-horizon planning](docs/planner.js). The policy proposes strokes. A web worker predicts what would happen after waiting or pressing either button, scores ring placement at 0.7 and 1.7 seconds, and penalizes unnecessary presses. If progress stalls, it also tests pairs of presses and tries to dislodge stationary rings. It normally decides every 400 ms. A recovery pair can be 250 ms apart. A wall-clock check enforces a 200 ms minimum across both buttons even during slow frames. Manual play supports simultaneous taps.
+**Watch agent** uses the trained weights and a [planner](docs/planner.js). The policy proposes a stroke and the planner simulates the consequences of waiting or pressing. It scores positions after 0.7 and 1.7 seconds, evaluates follow-up presses for the three most promising starts and reconsiders at the next observation. A stalled ring can trigger a two-stroke recovery. Normal decisions are 400 ms apart, recovery strokes 250 ms apart. A wall-clock check enforces at least 200 ms between any two agent presses.
 
-Run `node rl/compare.js 20` to compare against the original 2D policy on identical starting states. Each row has 20 trials with seeds 44001–44020 and the 4.4 mm rims. Shuffle uses the ring seed multiplied by 7919 as its layout seed. Means include all trials, counting timeouts at 45 seconds. Times are simulated game seconds, excluding computation time. The original controller could press both pumps together.
-
-| Tank | Power | Controller | Wins | Mean time | Mean presses |
-| --- | --- | --- | ---: | ---: | ---: |
-| Classic | Fixed | Original | 14/20 | 27.89 s | 64.10 |
-| Classic | Fixed | Planner | 19/20 | 9.39 s | 14.90 |
-| Classic | Variable | Original | 18/20 | 21.11 s | 43.25 |
-| Classic | Variable | Planner | 18/20 | 10.66 s | 15.50 |
-| Shuffle | Fixed | Original | 13/20 | 36.38 s | 81.75 |
-| Shuffle | Fixed | Planner | 19/20 | 9.34 s | 14.55 |
-| Shuffle | Variable | Original | 20/20 | 23.65 s | 48.15 |
-| Shuffle | Variable | Planner | 20/20 | 6.83 s | 10.75 |
-
-The planner has access to the full 3D simulated state, including motion, depth and pump history. A physical robot would need state estimation and a calibrated model for these predictions. The camera adapter below uses the simpler trained policy.
+**How it learns → Watch policy only** plays directly from the front-view positions. Every 200 ms it chooses to wait or press one button. This is the model used by the robot adapter. The planner also sees the simulated velocities, orientations, depths and pump state. A robot would need to estimate these and calibrate the physics to use it.
 
 ## Training and results
+
+The two [policies](docs/policy.js) learned through reinforcement learning using the cross-entropy method. Fixed and Variable started from [previous weights](rl/start/). Each ran 24 generations × 16 variants × 12 episodes, or **9,216 training rounds** across both modes. Within a generation each variant sees four shared seeds and eight of its own. This gives 6,336 distinct training seeds. The best four variants guide the mean and spread of the next generation. The reward charges the fraction of unthreaded rings integrated over time and 0.06 per press. A win earns 10 points plus 0.5 per second left out of 24.
+
+Training varies pump strength, imbalance, drag, gravity, inclination, jet and peg positions, tracking noise and latency. Half the episodes use shaped tanks. A separate set of 32 validation seeds per mode selects the best checkpoint, generation 22 for Fixed and 16 for Variable. The training counts exclude validation and testing. [Run logs and individual test results](rl/results/) are included.
+
+| Controller | Wins | Mean time | Mean presses |
+| --- | ---: | ---: | ---: |
+| Previous policy alone | 209/256 | 25.81 s | 53.50 |
+| New policy alone | 221/256 | 21.09 s | 46.44 |
+| New policy with planning | 251/256 | 8.01 s | 12.58 |
+
+Each controller faced seeds 320001–320064 in Classic and Shuffle, in both modes. Shuffle uses the ring seed multiplied by 7919 as its layout seed. Each run starts near the floor and allows one stroke at a time. Times are simulated seconds, excluding computation. All means include timeouts at 45 seconds. These results cover simulated play only.
+
+To reproduce the runs, use Node.js 24. Training replaces the corresponding weights and validation logs. The comparison writes all four test groups. The report builds the website table.
 
 ```sh
 npm run train -- fixed
 npm run train -- variable
-npm run evaluate -- 80
+node rl/compare.js
+node rl/report.js
 ```
-
-The included policies were trained with 3.6 mm rims. The results below test those same weights with 4.4 mm rims. Running training again uses the current geometry and replaces the corresponding weights in `docs/`. Both policies learn by episodic reinforcement learning using the cross-entropy method. The name is a nod to game-playing agents. The algorithm uses direct policy search. Each generation scores 14 candidates on five common seeds and updates a Gaussian search distribution from the top four. The best validation mean over 20 generations is saved. The reward penalizes the time-integrated fraction of unthreaded rings, charges a small cost per press and rewards early completion.
-
-The [policy](docs/policy.js) receives normalized 2D ring centres, peg locations and tip height at 5 Hz. It shares parameters across mirrored sides and keeps a decaying history of its own strokes. It has no access to ring IDs, depth, contact flags, pump state or the true score. Fixed mode samples two binary actions. Variable mode also chooses a normalized stroke strength between 0.35 and 1 for each fired pump. The physical mapping of strength to a motor stroke needs calibration.
-
-**Original policies without planning** from Node.js 24 on 80 seeds per row and a 45-second cutoff. Median time includes wins only. The capped mean counts every timeout as 45 seconds. Each random baseline fires each side independently with probability 0.43 per decision and samples variable strengths uniformly. This is a simple baseline with a different press rate.
-
-| Setup | Power | Controller | Wins | Median win | Capped mean |
-| --- | --- | --- | ---: | ---: | ---: |
-| Default | Fixed | Trained | 72/80 | 21.94 s | 25.69 s |
-| Default | Fixed | Random | 27/80 | 32.55 s | 40.18 s |
-| Default | Variable | Trained | 72/80 | 16.77 s | 20.06 s |
-| Default | Variable | Random | 36/80 | 27.53 s | 37.67 s |
-| Varied | Fixed | Trained | 69/80 | 22.87 s | 26.35 s |
-| Varied | Fixed | Random | 22/80 | 32.05 s | 41.51 s |
-| Varied | Variable | Trained | 71/80 | 16.37 s | 20.70 s |
-| Varied | Variable | Random | 31/80 | 31.67 s | 40.25 s |
-
-[Training and varied trials](rl/env.js) randomize pump gain, left/right imbalance, gravity, drag, tilt, nozzle offset, peg spacing, tip height, observation noise and command latency. Evaluation uses seeds 11001–11080, distinct from training and validation. All trials use the near-floor reset. These results cover a family of simulated bottom-jet toys. Six rings, two posts and the same aspect ratio are common to all trials.
 
 ## Robot interface
 

@@ -1,7 +1,8 @@
 import { create, random, press, step, orient, HZ, W, H } from './physics.js'
 import { renderer } from './render.js'
 import { shuffle } from './layout.js'
-import { nextDecision } from './planner.js'
+import { nextDecision } from './planner.js?v=3'
+import results from './results.js?v=3'
 import { makeClock } from './clock.js'
 
 const $ = (s) => document.querySelector(s)
@@ -10,6 +11,7 @@ const modes = [...document.querySelectorAll('#mode button')]
 const draw = renderer($('#water'), $('#objects'))
 const audio = $('#sound'),
   dialog = $('dialog'),
+  lab = $('#lab'),
   agent = $('#agent')
 const held = [null, null],
   modifiers = new Set(),
@@ -19,6 +21,7 @@ let env,
   active,
   bot,
   pending,
+  policyOnly = false,
   shuffled = false,
   strokes = 0,
   agentStart = 0,
@@ -77,7 +80,7 @@ function hint() {
   $('main').classList.toggle('variable', mode === 1)
   $('main').classList.toggle('shuffled', shuffled)
   $('#hint').textContent = bot
-    ? 'Agent playing · Tap a pump to take over.'
+    ? (policyOnly ? 'Policy only' : 'Agent playing') + ' · Tap a pump to take over.'
     : mode
       ? 'Tap higher for a stronger jet, lower for a gentler one.'
       : 'Tap the pumps to land all six rings on the pegs.'
@@ -145,7 +148,11 @@ function fire(i, power) {
   strokes++
   if (bot)
     $('#hint').textContent =
-      strokes + (strokes === 1 ? ' press' : ' presses') + ' · Tap a pump to take over.'
+      (policyOnly ? 'Policy' : 'Planner') +
+      ' · ' +
+      strokes +
+      (strokes === 1 ? ' press' : ' presses') +
+      ' · Tap to take over.'
   light[i] = env.tick + 16
   if (mode) {
     const position = 1 - (power - 0.35) / 0.65
@@ -162,6 +169,7 @@ function stopAgent() {
   }
   bot = null
   pending = null
+  policyOnly = false
 }
 function requestPlan(ahead) {
   pending = null
@@ -169,6 +177,7 @@ function requestPlan(ahead) {
     env,
     ahead,
     adjustable: !!mode,
+    policyOnly,
     seed: ahead === 0 ? Math.floor(Math.random() * 2 ** 32) : undefined,
   })
 }
@@ -182,7 +191,7 @@ function tick() {
   if (bot && pending && env.tick >= pending.at && performance.now() - lastStroke >= 200) {
     const { action } = pending
     if (action) fire(action.side, action.power)
-    requestPlan(nextDecision(action))
+    requestPlan(nextDecision(action, policyOnly))
   }
   const was = env.count
   step(env)
@@ -202,7 +211,7 @@ function tick() {
   }
 }
 function frame(now) {
-  if (!dialog.open && !document.hidden) {
+  if (!dialog.open && !lab.open && !document.hidden) {
     const dt = clock(now)
     for (let i = 0; i < 2; i++) {
       buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
@@ -219,7 +228,7 @@ function tapPower(button, clientY) {
   return 1 - 0.65 * fraction
 }
 function down(i, source, power) {
-  if (held[i] !== null || dialog.open || env.won) return
+  if (held[i] !== null || dialog.open || lab.open || env.won) return
   if (bot) {
     stopAgent()
     hint()
@@ -254,7 +263,7 @@ buttons.forEach((b, i) => {
 })
 const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
-  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return
+  if (dialog.open || lab.open || e.altKey || e.ctrlKey || e.metaKey) return
   if (mode && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
     e.preventDefault()
     modifiers.add(e.code)
@@ -301,7 +310,33 @@ $('#classic').onclick = () => {
   shuffled = false
   reset()
 }
-agent.onclick = () => {
+for (const [label, key] of [
+  ['Previous policy', 'original'],
+  ['New policy', 'trained'],
+  ['With planning', 'planned'],
+]) {
+  const row = $('#scores').insertRow()
+  const { wins, seconds, presses } = results[key]
+  for (const entry of [label, wins, seconds.toFixed(1) + ' s', presses.toFixed(1)])
+    row.insertCell().textContent = entry
+}
+$('#training').onclick = () => {
+  clear()
+  lab.showModal()
+  lab.scrollTop = 0
+  clock(null)
+}
+$('#back').onclick = () => lab.close()
+function watch(only) {
+  lab.close()
+  reset()
+  policyOnly = only
+  toggleAgent()
+}
+$('#plain').onclick = () => watch(true)
+$('#planned').onclick = () => watch(false)
+agent.onclick = toggleAgent
+function toggleAgent() {
   if (env.won) reset()
   if (bot) stopAgent()
   else {
@@ -309,7 +344,7 @@ agent.onclick = () => {
     clear()
     assisted = true
     agentStart = env.tick
-    bot = new Worker(new URL('./agent-worker.js', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=3', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       pending = data
       if (!active) clock(null)
