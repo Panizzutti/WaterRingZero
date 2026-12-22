@@ -1,3 +1,4 @@
+import { scenes } from './scenes.js?v=5'
 import { create, press, step, orient, HZ, W, H } from './physics.js'
 import { renderer } from './render.js'
 import { shuffle, shapes } from './layout.js?v=4'
@@ -13,6 +14,7 @@ const audio = $('#sound'),
   dialog = $('dialog'),
   lab = $('#lab'),
   settings = $('#settings'),
+  gallery = $('#gallery'),
   agent = $('#agent')
 const held = [null, null],
   modifiers = new Set(),
@@ -99,17 +101,25 @@ function ui() {
   if (timeLabel.textContent !== current) timeLabel.textContent = current
   if (scoreLabel.textContent !== String(env.count)) scoreLabel.textContent = env.count
   hud.forEach((el, i) => {
-    const covered = env.rings.some((r) => r.y > H - 25 && (i ? W - r.x : r.x) < 50)
+    const scene = $('#stage').dataset.scene
+    const center = scene === 'sushi' ? W * 0.56 : W * 0.5
+    const x = scene === 'reef' || scene === 'photo' ? (i ? W - 20 : 20) : center + (i ? 20 : -20)
+    const covered = env.rings.some((r) => r.y > H - 25 && Math.abs(r.x - x) < 28)
     el.classList.toggle('covered', covered)
   })
 }
+const decorate = scenes(value, () => {
+  clear()
+  clock(null)
+})
 function reset(reuse = false) {
   stopAgent()
   if (reuse !== true) {
     seed = Math.floor(Math.random() * 2 ** 32)
-    config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {}
+    if (!$('#repeat').checked) config = shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {}
   }
   env = create(seed, config)
+  decorate(env.layout, reuse !== true)
   thinking = 0
   $('#target').textContent = '/ ' + env.rings.length
   showTank()
@@ -207,7 +217,14 @@ function tick() {
   if (env.count > was) tone(580 + env.count * 80, 1100, 0.065, 0.24)
   if (env.won) {
     const record = best(),
-      pb = !shuffled && !env.tilt && !env.pitch && !assisted && (!record || env.tick < record)
+      pb =
+        !shuffled &&
+        env.rings.length === 6 &&
+        env.gain === 1 &&
+        !env.tilt &&
+        !env.pitch &&
+        !assisted &&
+        (!record || env.tick < record)
     if (pb) value('best' + mode, env.tick)
     $('#result').textContent = bot ? 'Agent cleared it!' : pb ? 'New best!' : 'All landed!'
     $('#elapsed').textContent = time(env.tick) + '.' + Math.floor(((env.tick % HZ) * 10) / HZ)
@@ -223,7 +240,7 @@ function tick() {
   }
 }
 function frame(now) {
-  if (!dialog.open && !lab.open && !settings.open && !document.hidden) {
+  if (!dialog.open && !lab.open && !settings.open && !gallery.open && !document.hidden) {
     const dt = clock(now)
     for (let i = 0; i < 2; i++) {
       buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
@@ -240,7 +257,8 @@ function tapPower(button, clientY) {
   return 1 - 0.65 * fraction
 }
 function down(i, source, power) {
-  if (held[i] !== null || dialog.open || lab.open || settings.open || env.won) return
+  if (held[i] !== null || dialog.open || lab.open || settings.open || gallery.open || env.won)
+    return
   if (bot) {
     stopAgent()
     hint()
@@ -275,7 +293,16 @@ buttons.forEach((b, i) => {
 })
 const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
-  if (dialog.open || lab.open || settings.open || e.altKey || e.ctrlKey || e.metaKey) return
+  if (
+    dialog.open ||
+    lab.open ||
+    settings.open ||
+    gallery.open ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey
+  )
+    return
   if (mode && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
     e.preventDefault()
     modifiers.add(e.code)
@@ -315,10 +342,12 @@ modes.forEach(
     }),
 )
 $('#shuffle').onclick = () => {
+  $('#repeat').checked = false
   shuffled = true
   reset()
 }
 $('#classic').onclick = () => {
+  $('#repeat').checked = false
   shuffled = false
   reset()
 }
@@ -422,17 +451,24 @@ for (const name of ['Classic', ...shapes]) {
   $('#profiles').append(button)
 }
 function angles() {
+  $('#quantityValue').textContent = $('#quantity').value
+  $('#forceValue').textContent = $('#force').value + '%'
   for (const key of ['roll', 'pitch']) $('#' + key + 'Value').textContent = $('#' + key).value + '°'
 }
-family.onchange = () =>
-  [...$('#profiles').children].forEach(
+family.onchange = () => {
+  $('#quantity').max = family.value === 'Pocket' ? 6 : 8
+  angles()
+  ;[...$('#profiles').children].forEach(
     (b, i) => (b.ariaPressed = String(i === family.selectedIndex)),
   )
-$('#roll').oninput = $('#pitch').oninput = angles
+}
+$('#quantity').oninput = $('#force').oninput = $('#roll').oninput = $('#pitch').oninput = angles
 $('#options').onclick = () => {
   clear()
   family.value = env.layout?.name ?? 'Classic'
   family.onchange()
+  $('#quantity').value = env.rings.length
+  $('#force').value = Math.round(env.gain * 100)
   $('#roll').value = degrees(env.tilt)
   $('#pitch').value = degrees(env.pitch)
   angles()
@@ -457,7 +493,12 @@ $('#apply').onclick = () => {
     const v = Number($('#' + id).value)
     config[key] = v === degrees(env[key]) && v !== 0 ? env[key] : v * radians
   }
-  if (changed || env.won) {
+  config.count = Number($('#quantity').value)
+  config.gain =
+    Number($('#force').value) === Math.round(env.gain * 100)
+      ? env.gain
+      : Number($('#force').value) / 100
+  if (changed || env.won || config.count !== env.rings.length || config.gain !== env.gain) {
     reset(true)
     return
   }

@@ -149,7 +149,7 @@ export function create(
     rest: 0,
     won: false,
   }
-  if (layout) seedRings(env, rng)
+  if (layout || count > 6) seedRings(env, rng)
   return env
 }
 export function press(env, side, power = 1) {
@@ -501,7 +501,7 @@ function solve(env, rings) {
 function seedRings(env, rng) {
   const reach = R + T
   const fits = (x, y) =>
-    env.layout.walls.every((w) => w.nx * x + w.ny * y - w.offset >= reach) &&
+    (env.layout?.walls ?? []).every((w) => w.nx * x + w.ny * y - w.offset >= reach) &&
     env.posts.every((p) => Math.abs(p - x) > reach + 12 || y < env.base - 14 || y > env.tip + 14) &&
     placed.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 >= (2 * reach) ** 2)
   const placed = []

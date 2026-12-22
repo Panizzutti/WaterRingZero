@@ -7,7 +7,7 @@
 <meta name="description" content="Play a pocket water ring toss game with two pumps and six rings, or watch a trained policy play.">
 <title>WaterRingZero · Water Ring Toss</title>
 <link rel="icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -27,12 +27,13 @@
 <header>
 <h1><svg viewBox="0 0 54 46" class="mark"><g transform="skewX(-13)" stroke-width="5" stroke-linecap="butt"><path d="M10 12h20M6 22h19M2 32h24"/><circle cx="35" cy="22" r="15" stroke-width="7" fill="#f3f2df"/></g></svg>WATERRING<span>ZERO</span></h1>
 <nav>
+<button id="paint" aria-label="Backgrounds" title="Backgrounds" aria-haspopup="dialog"><svg><path d="M12 3a9 9 0 1 0 0 18c4 0 0-5 3-5h2c7 0 4-13-5-13Z"/><g stroke-width="3"><path d="M7 12h.01M10 8h.01M15 8h.01M17 12h.01"/></g></svg></button>
 <button id="sound" aria-label="Sound" title="Sound" aria-pressed="true"><svg><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="on" d="M16 9q3 3 0 6m3-9q5 6 0 12"/><path id="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
 <button id="help" aria-label="How to play" title="How to play"><svg><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12 12 14m0 3h.01"/></svg></button>
 <button id="reset" aria-label="Restart" title="Restart (R)"><svg><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg></button>
 </nav>
 </header>
-<div id="stage"><div id="seal"><div id="tank">
+<div id="stage"><div id="seal"><div id="tank"><div id="art" hidden></div>
 <canvas id="water"></canvas><canvas id="objects" aria-label="Rings and two upright pegs underwater"></canvas>
 </div></div><div class="hud"><div><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-24 12 12)" stroke="#ffdc49" stroke-width="3.5"/></svg><strong id="score">0</strong><span id="target">/ 6</span></div>
 <div><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 6V3m-2-1h4m4 5 1-1m-7 4v4l3 2"/></svg><time>00:00</time></div></div>
@@ -57,19 +58,30 @@
 <p><b>Fixed</b> gives a full pulse with each tap. Try alternating sides, or press both together.</p>
 <p><b>Variable</b> fires as soon as you touch the button. Tap near + for full power or near − for a gentle pulse. Anywhere in between works too. Each pump needs 0.2 seconds to refill.</p>
 <p>Use <b>A</b> and <b>D</b> or the arrow keys on a keyboard. In Variable mode, press <b>↑</b> or <b>↓</b> with a pump for a strong or gentle jet. The default is medium. Press <b>R</b> to restart.</p>
-<p><b>Shuffle</b> changes the tank, jets, pegs, ring count and inclination. Use <b>Tank &amp; tilt</b> to choose a shape or adjust gravity. Each restart makes another toy until you tap <b>Classic</b>. Best times are for upright Classic only.</p>
+<p><b>Shuffle</b> changes the tank, jets, pegs, ring count and inclination. Use <b>Tank &amp; tilt</b> to adjust the shape, rings, jets and gravity. Tap the palette to change the background without interrupting play. Each restart makes another toy until you tap <b>Classic</b>. Best times are for upright Classic only.</p>
 <p><b>Watch agent</b> tries possible strokes in simulation and waits when the current is already helping. It stops after 45 seconds. Assisted rounds are excluded from your best time.</p>
 <a href="https://github.com/Panizzutti/WaterRingZero" target="_blank" rel="noopener">Physics and training on GitHub ↗</a>
 <button id="close">Got it</button>
+</dialog>
+<dialog id="gallery" aria-labelledby="galleryTitle">
+<h2 id="galleryTitle">Backgrounds</h2>
+<div id="scenes"></div>
+<label class="toggle"><input id="rollArt" type="checkbox">Random background each round</label>
+<div class="watch"><label for="localPhoto">Use my photo</label><input id="localPhoto" type="file" accept="image/*" hidden><button id="galleryClose">Done</button></div>
+<small>Personal photos stay on this device for this session.</small>
+<div id="photoError" role="status"></div>
 </dialog>
 <dialog id="settings" aria-labelledby="setting-title">
 <h2 id="setting-title">Tank &amp; tilt</h2>
 <p id="spec"></p>
 <label>Chamber shape<select id="family"><option>Classic</option></select></label>
 <div id="profiles"></div>
+<label>Rings <output id="quantityValue"></output><input type="range" min="2" max="8" value="6" id="quantity"></label>
+<label>Jet strength <output id="forceValue"></output><input type="range" min="70" max="135" value="100" id="force"></label>
 <label>Left / right <output id="rollValue"></output><input type="range" min="-35" max="35" value="0" id="roll"></label>
 <label>Back / front <output id="pitchValue"></output><input type="range" min="-35" max="35" value="0" id="pitch"></label>
-<p>Adjust gravity between presses. Changing the shape starts a new round.</p>
+<label class="toggle"><input id="repeat" type="checkbox">Keep this toy on restart</label>
+<p>Changing shape, rings or jets starts a new round.</p>
 <div class="watch"><button id="upright">Set upright</button><button id="apply">Apply</button></div>
 </dialog>
 <dialog id="lab" aria-labelledby="lab-title">
@@ -92,6 +104,6 @@
 <a href="https://github.com/Panizzutti/WaterRingZero#training-and-results" target="_blank" rel="noopener">Cross-entropy training method and results ↗</a>
 </dialog>
 <script>document.querySelectorAll('svg:not([viewBox])').forEach(el=>el.setAttribute('viewBox','0 0 24 24'))</script>
-<script type="importmap">{"imports":{"./physics.js":"./physics.js?v=4","./render.js":"./render.js?v=4"}}</script>
-<script type="module" src="game.js?v=4"></script>
+<script type="importmap">{"imports":{"./physics.js":"./physics.js?v=5","./render.js":"./render.js?v=4"}}</script>
+<script type="module" src="game.js?v=5"></script>
 </body></html>

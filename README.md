@@ -11,7 +11,11 @@ Classic has two pumps, six rings and two pegs. Land every ring on either peg or 
 | Variable power | Tap higher for more power or lower for less. The jet fires on contact. | Press a pump for medium power, add ↑ for full or ↓ for gentle |
 | Restart | Circular arrow | R |
 
-**Shuffle** generates a new tank with sloping walls, two independently positioned jets and a different peg layout. **Tank & tilt** selects a shape or adjusts left/right and front/back inclination by up to 35° each. Each shuffled restart rolls another layout until you tap **Classic**. The original toy is the default.
+Tap the **palette** for [Duck & cover](https://panizzutti.github.io/WaterRingZero/?v=5&scene=duck), [Purrbit](https://panizzutti.github.io/WaterRingZero/?v=5&scene=space), [Sushi on the run](https://panizzutti.github.io/WaterRingZero/?v=5&scene=sushi) or the original reef. Random backgrounds rotate independently of tank shape. A personal photo stays local and lasts for the page session.
+
+**Tank & tilt** lets you set 2–8 rings (up to 6 in Pocket), change pump strength from 70% to 135% and hold the toy at up to 35° on either axis. **Keep this toy on restart** preserves the configuration while resetting the rings. Changing the background leaves the current game intact. Custom physics settings are excluded from Classic best times.
+
+**Shuffle** generates a new tank with sloping walls, two independently positioned jets and a different peg layout. By default, each shuffled restart rolls another layout until you tap **Classic**. The original toy is the default.
 
 **Watch agent** runs the [planner](#agent-comparison) for the selected mode. Tap a pump to take over. The agent hands control back after 45 seconds if it has not won. Each power mode has a separate local best time for unassisted upright Classic play. Switching modes starts a new round. The first screen is a paused display pose. Subsequent rounds start with the rings near the bottom. The clock runs from the first input and pauses while help is open or the page is hidden.
 
@@ -30,6 +34,7 @@ npm test
 npm ci
 npm run test:browser
 node tests/tank.js
+node tests/scenes.js
 node tests/camera.js
 ```
 
