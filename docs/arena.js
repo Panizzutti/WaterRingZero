@@ -271,6 +271,7 @@ function begin(spec, n, actor, tier, onAir = false) {
   $('ring-strip').replaceChildren(...env.rings.map(() => document.createElement('span')))
   showGlass('arena-tank', env)
   reward()
+  feedback(false)
   render(0)
 }
 
@@ -289,8 +290,7 @@ function next(spec, tier) {
   begin(picked, sequence + 1, player, tier)
 }
 
-function reward(visible = false) {
-  const { env } = round
+function reward() {
   const positive = round.reward >= 0
   write('a-reward', signed(round.reward))
   const color = positive ? 'var(--mint)' : 'var(--sun)'
@@ -305,7 +305,14 @@ function reward(visible = false) {
     'M' +
       rewardSeries.map((r, i) => 300 - 10 * (rewardSeries.length - 1 - i) + ' ' + y(r)).join('L'),
   )
-  const gain = env.count - lastCount
+}
+
+// The graph samples the policy at 400 ms intervals. The caption and ring
+// counter must agree on every displayed frame, even between those decisions.
+function feedback(visible, previousTick = 0) {
+  const { env } = round
+  const gain = visible ? env.count - lastCount : 0
+  if (!visible) eventUntil = 0
   celebrate(env, gain, visible)
   if (gain) eventUntil = env.tick + 1.6 * HZ
   if (env.won) write('reward-event', 'All rings landed!')
@@ -314,10 +321,11 @@ function reward(visible = false) {
       'reward-event',
       gain > 0 ? '+' + gain + (gain === 1 ? ' ring' : ' rings') : 'Ring slipped off',
     )
-  else if (round.recovery && visible) {
+  else if (round.recovery && visible && round.lastPress >= previousTick) {
     eventUntil = env.tick + 1.15 * HZ
     write('reward-event', 'Breaking a stall')
-  } else if (env.tick >= eventUntil)
+  } else if (env.count === env.rings.length) write('reward-event', 'Hold steady…')
+  else if (env.tick >= eventUntil)
     write(
       'reward-event',
       env.count === 0
@@ -389,6 +397,7 @@ function frame(now) {
   elapsed = shared ? Math.max(0, (now + offset - startedAt) / 1000) : elapsed + dt
   const target = Math.floor(elapsed * HZ)
   // Late arrivals catch up in short batches. Rendering never decides a stroke.
+  const previousTick = round.env.tick
   const budget = performance.now() + 12
   while (!round.done && round.env.tick < target) {
     const previous = round.decisions
@@ -400,13 +409,14 @@ function frame(now) {
     if (round.decisions !== previous) {
       rewardSeries.push(round.reward)
       if (rewardSeries.length > 31) rewardSeries.shift()
-      reward(target - round.env.tick < HZ * 0.25)
+      reward()
     }
     if (round.env.tick % 30 === 0 && performance.now() > budget) break
   }
   // Never show a fast-forward sequence when joining a match in progress.
   const joining = !round.done && target - round.env.tick > HZ / 4
   $('arena').toggleAttribute('data-joining', joining)
+  if (round.env.tick !== previousTick) feedback(target - round.env.tick < HZ / 4, previousTick)
   if (joining) return
   render(dt)
   if (round.done && elapsed - round.env.tick / HZ > 3) {

@@ -15,14 +15,16 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push([r.status(), r.url()])
   })
-  await page.goto(base + '?preview=1&toy=wood&v=12.1#arena')
+  await page.goto(base + '?preview=1&toy=wood&v=12.2#arena')
   await page.waitForFunction(
     () =>
       document.querySelector('#a-version').textContent.includes('physics') &&
       document.querySelector('.arena-glass .cap'),
   )
   await page.waitForFunction(() => document.querySelector('#a-presses').textContent !== '0 presses')
-  await page.waitForTimeout(500)
+  // The chosen demo lands its first ring between two network decisions.
+  await page.waitForFunction(() => parseInt(document.querySelector('#a-landed').textContent) > 0)
+  assert.notEqual(await page.textContent('#reward-event'), 'Looking for a first ring')
   await page.screenshot({ path: '.local/phone-wood.png' })
   assert.equal(await page.locator('#arena').getAttribute('data-tier'), 'wood')
   assert.equal(await page.locator('#arena-name').textContent(), 'Walnut Cove')
