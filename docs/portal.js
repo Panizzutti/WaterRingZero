@@ -11,6 +11,6 @@ if (params.has('broadcast')) {
 const observer = new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting) return
   observer.disconnect()
-  import('./arena.js?v=13')
+  import('./arena.js?v=13.1')
 })
 observer.observe(document.querySelector('#arena'))

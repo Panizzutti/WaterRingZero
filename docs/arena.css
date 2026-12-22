@@ -1078,6 +1078,7 @@ html:not(.broadcast) #channel-footer,
     top: 14cqw;
     right: 4.7cqw;
   }
+  .studio-top:has(#rejoin:not([hidden])) h2 img,
   .studio-controls:has(#rejoin:not([hidden])) #arena-expand {
     display: none;
   }

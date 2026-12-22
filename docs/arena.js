@@ -354,6 +354,12 @@ function begin(spec, n, actor, tier, onAir = false) {
 function detach() {
   if (!publicFeed || !schedule) return
   detached = true
+  if (following && $('arena').hasAttribute('data-joining')) {
+    // Pausing during a late join must freeze a visible frame, not the cover.
+    elapsed = round.env.tick / HZ
+    $('arena').removeAttribute('data-joining')
+    render(0)
+  }
   following = false
   $('rejoin').hidden = false
   feed('Exhibition')
@@ -629,6 +635,7 @@ $('rejoin').onclick = () => {
   if (paused) $('arena-pause').click()
   detached = false
   $('rejoin').hidden = true
+  $('arena').scrollIntoView({ block: 'start', behavior: 'instant' })
   tune()
 }
 async function update() {

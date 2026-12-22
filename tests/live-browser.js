@@ -26,7 +26,7 @@ try {
       page.on('response', (r) => {
         if (r.status() >= 400) errors.push([name, r.status(), r.url()])
       })
-      await page.goto(new URL('?live=1&v=13' + suffix, base).href)
+      await page.goto(new URL('?live=1&v=13.1' + suffix, base).href)
       return page
     }),
   )
@@ -69,6 +69,21 @@ try {
   }
 
   const initial = await synchronized([92160, 92160], 30000)
+  const mobile = pages[0]
+  await mobile.tap('#arena-pause')
+  assert.equal(await mobile.textContent('#feed-status'), 'Exhibition')
+  assert.equal(await mobile.locator('#arena').getAttribute('data-joining'), null)
+  assert.ok(
+    await mobile.evaluate(() => {
+      const title = document.querySelector('#arena-title').getBoundingClientRect()
+      const control = document.querySelector('#rejoin').getBoundingClientRect()
+      return title.right < control.left && title.top < control.bottom
+    }),
+  )
+  await mobile.tap('#rejoin')
+  await mobile.waitForFunction(() =>
+    document.querySelector('#feed-status').textContent.startsWith('Live'),
+  )
   await synchronized(initial, 180000)
   await Promise.all(
     pages.map((page, i) =>
