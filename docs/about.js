@@ -49,12 +49,12 @@ update()
 // This is a fixed validation snapshot. Exploring earlier evaluations leaves
 // the playable checkpoint unchanged.
 async function trainingHistory() {
-  const response = await fetch('./validation.json?v=9')
+  const response = await fetch('./validation.json?v=10')
   if (!response.ok) return
   const { baseline, validation } = await response.json()
   const x = (i) => 36 + (i * 313) / (validation.length - 1)
-  const y = (wins) => 111 - (wins - 115) * 2.65
-  for (const wins of [120, 130, 140, 150]) {
+  const y = (wins) => 111 - (wins - 115) * 2.12
+  for (const wins of [120, 130, 140, 150, 160]) {
     const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
     text.setAttribute('x', 0)
     text.setAttribute('y', y(wins) + 4)

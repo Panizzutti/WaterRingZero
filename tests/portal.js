@@ -15,7 +15,7 @@ try {
   page.on('response', (r) => {
     if (r.status() >= 400) errors.push(r.url())
   })
-  await page.goto(base + '?v=9')
+  await page.goto(base + '?v=10')
   await page.evaluate(() => document.fonts.ready)
   const shot = async (n) => page.screenshot({ path: '.local/review-' + n + '.png' })
   await shot('home')
@@ -37,6 +37,7 @@ try {
   assert.equal(await select(0), '131')
   assert.equal(await select(3), '127')
   assert.equal(await select(15), '148')
+  assert.equal(await select(26), '157')
   await shot('graph')
   await page.locator('#previewPPO').tap()
   await page.waitForFunction(() => document.querySelector('#hint').textContent.includes('PPO ·'))

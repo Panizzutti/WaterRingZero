@@ -1,7 +1,8 @@
 import { W, H, flow } from './physics.js'
 // Small software depth buffer. Sweep a sphere along each torus and post,
 // then shade the visible surface. Works without a GPU or WebGL.
-const S = 5,
+const params = new URLSearchParams(location.search)
+const S = params.has('broadcast') && params.has('lite') ? 3 : 5,
   width = W * S,
   height = H * S,
   size = width * height

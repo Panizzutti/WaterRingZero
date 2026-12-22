@@ -4,6 +4,9 @@
   "private": true,
   "scripts": {
     "start": "node serve.js",
+    "arena": "WRZ_CHANNEL=1 node serve.js",
+    "benchmark:arena": "node stream/benchmark.js",
+    "test:arena": "node tests/arena-browser.js",
     "test:browser": "node tests/browser.js",
     "test": "node --test tests/*.test.js",
     "train": "node rl/train.js",

@@ -12,7 +12,7 @@ self.onmessage = async ({
   data: { env, ahead, adjustable, seed, policyOnly, physicsOnly, deep, preview, lagTicks },
 }) => {
   if (!decide && preview) {
-    const response = await fetch(new URL('./ppo.bin?v=9', import.meta.url))
+    const response = await fetch(new URL('./ppo.bin?v=10', import.meta.url))
     if (!response.ok) throw Error('PPO preview unavailable')
     const pick = delayedPlayer(
       loadActor(new Float32Array(await response.arrayBuffer())),

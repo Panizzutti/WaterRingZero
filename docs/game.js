@@ -359,7 +359,7 @@ const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
   if (
     !inView ||
-    e.target.closest('.chapter') ||
+    e.target.closest('.chapter, #arena') ||
     dialog.open ||
     lab.open ||
     settings.open ||
@@ -466,7 +466,7 @@ function toggleAgent() {
     assisted = true
     agentStart = env.tick
     lagTicks = policyOnly ? Math.round((Number($('#lag').value) * HZ) / 1000) : 0
-    bot = new Worker(new URL('./agent-worker.js?v=9', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=10', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       if (data.ms !== undefined) {
         thinking = data.ms / 1000

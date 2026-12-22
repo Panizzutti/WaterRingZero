@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="portal.css?v=9">
 <link rel="stylesheet" href="camera.css?v=9">
+<link rel="stylesheet" href="arena.css?v=10">
 <link rel="preload" as="image" href="assets/poolside.jpg" media="(min-width:861px) and (min-height:501px)">
 </head>
 <body id="top">
@@ -31,6 +32,7 @@
 <a class="brand" href="#top" aria-label="WaterRingZero home"><img alt="" src="icon.svg" width="36" height="36"><span>WaterRing<i>Zero</i></span></a>
 <nav aria-label="Explore" id="links">
 <a href="#play" aria-current="location">Play</a>
+<a href="#arena">Watch</a>
 <a href="#project">Project</a>
 <a href="#learning">Training</a>
 <a href="#camera">Camera</a>
@@ -134,8 +136,8 @@
 <input id="lag" type="range" min="0" max="270" step="5" value="0"></label>
 <div class="watch"><button id="plain">Neural</button><button id="physics">Physics</button><button id="planned">Hybrid</button></div>
 <p class="fine"><b>Neural</b> sees two front views of simulated ring positions plus tank measurements. The slider adds a fixed delay between seeing a frame and pressing. It applies to Neural and PPO. <b>Physics</b> tries strokes in 3D up to 1.7 seconds ahead. <b>Hybrid</b> combines both.</p>
-<div class="watch"><button id="ppo">Try PPO preview · 30,720 games</button></div>
-<p class="fine">On 600 validation games with camera errors and delay, PPO won 148 with 40.2 presses per game. Neural won 131 with 45.5. Try 120 ms above. The preview assigns half to the camera and half to the motor.</p>
+<div class="watch"><button id="ppo">Try PPO preview · 53,248 games</button></div>
+<p class="fine">On 600 validation games with camera errors and delay, PPO won 157 with 39.7 presses per game. Neural won 131 with 45.5. Try 120 ms above. The preview assigns half to the camera and half to the motor.</p>
 <button id="deep">Try deep search</button>
 <p class="fine">Deep search compares longer sequences before the clock starts. If it finds no solution, the live planner takes over.</p>
 <h3>72 test rounds</h3>
@@ -150,6 +152,111 @@
 <p><a href="#camera">Test a real toy with the camera ↓</a> A separate detector learned from 21,600 synthetic images. Review the markers before asking for a move.</p>
 <a href="https://github.com/Panizzutti/WaterRingZero#training-and-results" target="_blank" rel="noopener">Training and results ↗</a>
 </dialog>
+
+<section id="arena" tabindex="-1" aria-labelledby="arena-title">
+<div class="studio">
+  <div class="studio-top">
+    <h2 id="arena-title"><img src="icon.svg" width="40" height="40" alt=""> WaterRingZero <i>Arena</i></h2>
+    <div class="studio-controls">
+      <span id="feed-status">Connecting</span>
+      <button id="arena-sound" aria-label="Arena sounds" aria-pressed="false" title="Arena sounds"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="arena-mute" d="m16 10 5 5m0-5-5 5"/><path id="arena-speaker" d="M16 9q3 3 0 6m3-9q5 6 0 12"/></svg></button>
+      <button id="arena-pause" aria-label="Pause exhibition" title="Pause exhibition"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
+      <button id="arena-skip" aria-label="Next tank" title="Next tank"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7Z" fill="currentColor"/><path d="M19 5v14"/></svg></button>
+      <a href="?broadcast=1" id="arena-expand" target="_blank" rel="noopener" aria-label="Open broadcast view" title="Open broadcast view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></a>
+    </div>
+  </div>
+  <div class="stage-grid">
+    <div class="rink">
+      <div class="rink-head">
+        <div><div class="stat-label" id="arena-number">Round 01</div><h3 id="arena-name">Six Ring Lagoon</h3></div>
+        <div id="arena-clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 6V3m-2-1h4m4 5 1-1m-7 4v4l3 2"/></svg><span id="arena-time">45.0</span></div>
+      </div>
+      <div class="arena-center">
+        <div class="arena-glass"><div id="splash" aria-hidden="true"></div><div id="arena-tank"><canvas id="arena-water"></canvas><canvas id="arena-objects" aria-label="AI playing water ring toss"></canvas></div></div>
+        <div id="arena-result" hidden></div>
+      </div>
+      <div class="arena-pumps">
+        <div id="a-left"><svg viewBox="0 0 48 48"><use href="#arrow"/></svg> Left</div>
+        <div class="arena-rings"><span id="a-landed">0 / 6</span> rings <div id="ring-strip"></div></div>
+        <div id="a-right">Right <svg viewBox="0 0 48 48"><use href="#arrow"/></svg></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="learning-board">
+        <div class="stat-line"><h3>Learning curve</h3><span id="training-state">Loading</span></div>
+        <div class="learning-head">
+          <div><div class="stat-label">Best win rate</div><div class="stat-value"><b id="a-rate">—</b><span id="a-gain"></span></div></div>
+          <div><div class="stat-label">Games trained</div><b id="a-games" class="stat-value">—</b></div>
+        </div>
+        <div id="learning-plot">
+          <svg id="arena-plot" viewBox="0 0 500 142" preserveAspectRatio="none" role="img" aria-label="Validation win rate over training games">
+            <defs><linearGradient id="sky-fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#35eec7" stop-opacity=".46"/><stop offset="1" stop-color="#35eec7" stop-opacity="0"/></linearGradient></defs>
+            <path d="M0 12H500M0 67H500M0 122H500" stroke="#aadce5" stroke-opacity=".14" stroke-width="1"/>
+            <path id="curve-fill" fill="url(#sky-fill)" stroke="none"/>
+            <path id="curve-base" stroke="#fff4ba" stroke-width="1.5" stroke-dasharray="4 6" opacity=".8"/>
+            <path id="curve-line" stroke="#52f4ca" stroke-width="3" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <span id="curve-high"></span><span id="curve-low"></span><span id="curve-dot"></span>
+        </div>
+        <div class="arena-legend"><span id="a-baseline"></span><span id="a-latest"></span></div>
+        <div id="arena-caption"></div>
+        <div class="mini-stats" id="mini-stats" hidden>
+          <div><span>Avg. time <strong id="recent-seconds"></strong></span><svg viewBox="0 0 110 32" role="img" aria-label="Average time in recent validation checks"><path id="line-seconds"/></svg></div>
+          <div><span>Avg. presses <strong id="recent-presses"></strong></span><svg viewBox="0 0 110 32" role="img" aria-label="Average presses in recent validation checks"><path id="line-presses"/></svg></div>
+        </div>
+      </div>
+      <div class="reward-board">
+        <div class="stat-line"><h3>Round reward</h3><span id="a-presses">0 presses</span></div>
+        <div class="reward-line">
+          <b id="a-reward">0.00</b>
+          <div class="spark"><svg viewBox="0 0 300 56" preserveAspectRatio="none" aria-label="Reward over the last 12 seconds" role="img">
+            <path id="zero-line" stroke="currentColor" opacity=".34" stroke-dasharray="3 5"/>
+            <path id="reward-spark" vector-effect="non-scaling-stroke" stroke-width="2.5"/>
+          </svg></div>
+        </div>
+        <div class="commentary"><span id="reward-event">Finding the first ring</span><span class="bonus">Clear all &nbsp;+5</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="studio-base">
+    <div class="model-id"><svg viewBox="0 0 24 24"><use href="#bot"/></svg><span id="a-version">PPO player</span><span id="a-mode"></span></div>
+    <div id="arena-form" hidden><span id="form-label"></span><div id="form-plot" role="img"></div></div>
+    <div class="request-buttons">
+    <button id="boss-request" disabled><svg viewBox="0 0 24 24"><path d="M4 17 2 6l6 5 4-8 4 8 6-5-2 11Zm2 4h12"/></svg><span id="boss-request-label">Boss tank</span></button>
+    <button id="design-open" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>Build a challenge</button></div>
+    <span id="channel-footer">WaterRingZero · Simulated play</span>
+  </div>
+  <div id="request-message" role="status"></div>
+  <div class="studio-info">
+    <details><summary>How to read the scores</summary>
+      <p>The white clock counts down from 45 seconds. Each button lights up when the player presses it. The AI sees an estimated 60 ms camera delay and waits another 60 ms for the motor.</p>
+      <p>Round reward resets with each tank. Landing a ring earns a share of two points. Losing it gives those points back. A press costs 0.025 points and time costs up to 0.04 per decision while rings remain. Landing them all earns a five-point bonus.</p>
+      <p>The green line shows the win rate on the same validation games throughout PPO training. The dashed line marks the starting policy. The trainer picks a player using wins, speed and press count. A change of a few wins can be noise.</p>
+      <p>The two small charts track average seconds and presses per game across up to eight recent checks. Both include timeouts. The colored bars show reward in the last 20 completed arena rounds. Taller bars above zero mean higher reward. Each gold bar marks a win.</p>
+      <p id="feed-explanation"></p>
+      <p>Challenge rounds favor shapes, peg counts and jet placements that beat the AI in recent rounds. Request a free Boss tank for an extra hard layout. Viewer designs can be very hard. The simulator checks peg capacity, but a win is never guaranteed.</p>
+    </details>
+    <details><summary>Help build the real robot</summary>
+      <p>The next experiment needs a camera mount, two mechanical fingers and real toys. Measuring how fast the water responds will let us test whether the same player works off screen. Playing and submitting tanks are free.</p>
+      <a id="support-link" target="_blank" rel="noopener noreferrer" hidden>Support the hardware build ↗</a>
+      <a href="#camera">See the camera experiment ↓</a>
+    </details>
+  </div>
+  <dialog id="design" aria-labelledby="design-title">
+    <button id="design-close" aria-label="Close challenge builder">×</button>
+    <h2 id="design-title">Build a challenge</h2>
+    <div class="design-preview"><div id="design-tank"><canvas id="design-water"></canvas><canvas id="design-objects"></canvas></div></div>
+    <button id="design-reroll"><svg viewBox="0 0 24 24"><use href="#shuffle-icon"/></svg> Remix pegs &amp; jets</button>
+    <label>Shape <select id="design-family"></select></label>
+    <label>Pegs <input id="design-pegs" type="range" min="1" max="5" value="3"><output></output></label>
+    <label>Rings <input id="design-rings" type="range" min="2" max="12" value="6"><output></output></label>
+    <label>Tilt <input id="design-tilt" type="range" min="-25" max="25" value="0"><output></output></label>
+    <p id="design-note"></p>
+    <button id="design-go">Watch AI try my tank</button>
+    <div role="status" id="design-status"></div>
+  </dialog>
+</div>
+</section>
 
 <div id="project" class="chapter" tabindex="-1">
 <section class="spread">
@@ -228,20 +335,20 @@
 <p class="note">Select a checkpoint to compare it with Neural on the same 600 validation games with camera errors and delay.</p>
 <div id="history" hidden>
 <div class="legend"><span>PPO wins</span><span>Neural · 131 wins</span></div>
-<svg id="trend" role="img" aria-label="PPO wins over 16 evaluations, from 131 to 148 out of 600. The dashed line marks the Neural baseline." viewBox="0 0 360 128">
+<svg id="trend" role="img" aria-label="PPO wins over 27 evaluations, from 131 to 157 out of 600. The dashed line marks the Neural baseline." viewBox="0 0 360 128">
 <g id="grid"></g><path id="reference"/><polyline id="curve"/><circle id="point" r="6"/>
 </svg>
 <label for="checkpoint">Games trained <output id="steps"></output></label>
-<input id="checkpoint" type="range" min="0" max="15" value="15" step="1">
+<input id="checkpoint" type="range" min="0" max="26" value="26" step="1">
 </div>
 <table>
 <thead><tr><th>Player</th><th>Wins / 600</th><th>Time</th><th>Presses</th></tr></thead>
 <tbody>
 <tr><th>Neural</th><td>131</td><td>39.51 s</td><td>45.52</td></tr>
-<tr id="candidate"><th>PPO</th><td>148</td><td>38.51 s</td><td>40.22</td></tr>
+<tr id="candidate"><th>PPO</th><td>157</td><td>38.23 s</td><td>39.74</td></tr>
 </tbody>
 </table>
-<p class="note">The playable preview is fixed at 30,720 games. Means include timeouts. These are simulation results. <a href="validation.json" target="_blank" rel="noopener">Data ↗</a></p>
+<p class="note">The playable preview is fixed at 53,248 games. Means include timeouts. These are simulation results. <a href="validation.json" target="_blank" rel="noopener">Data ↗</a></p>
 </div>
 </section>
 <section class="limit">
@@ -298,7 +405,5 @@
 </section>
 </div>
 <div class="end"><a href="#top">↑ Back to the top</a><a href="https://github.com/Panizzutti/WaterRingZero">GitHub ↗</a></div>
-<script type="module" src="game.js?v=9"></script>
-<script type="module" src="about.js?v=9"></script>
-<script type="module" src="camera.js?v=9"></script>
+<script type="module" src="portal.js?v=10"></script>
 </body></html>

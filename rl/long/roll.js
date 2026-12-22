@@ -3,6 +3,7 @@ import { HZ, random } from '../../docs/physics.js'
 import { advance, neuralPlayer } from '../../docs/planner.js'
 import readout from '../../docs/readout.js'
 import { loadActor, delayedPlayer } from '../../docs/delayed.js'
+import { decisionReward } from '../../docs/reward.js'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
@@ -77,8 +78,7 @@ export function episode(split, i, model, training = false, condition = 'camera',
     const progress = score()
     area += (e.tick - start) * progress
     if (training) {
-      const reward =
-        2 * (progress - prior) + 0.04 * (progress - 1) - (action ? 0.025 : 0) + (e.won ? 5 : 0)
+      const reward = decisionReward(prior, progress, action, e.won)
       if (row) data.push([...row, reward, 0])
       else if (data.length) data.at(-1)[307] += reward
     }
