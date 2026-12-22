@@ -25,10 +25,14 @@ try {
     await p.waitForFunction(() => document.querySelector('canvas').width === 800)
     await p.evaluate(() => document.fonts.ready)
     await p.screenshot({ path: '.local/screen' + width + '.png' })
-    const size = await p.evaluate(() => [document.body.scrollWidth, document.body.scrollHeight])
+    await p.locator('#playNow').click()
+    const size = await p.evaluate(() => [
+      document.body.scrollWidth,
+      document.querySelector('#training').getBoundingClientRect().bottom,
+    ])
     console.log(width, height, size, errors)
     assert(size[0] <= width && size[1] <= height)
-    assert.equal(await p.locator('h1').textContent(), 'WATERRINGZERO')
+    assert.equal(await p.locator('#toy .badge').textContent(), 'WATERRINGZERO')
     await p.locator('#help').click()
     await p.locator('#close').click()
     await p.locator('#training').click()
@@ -56,7 +60,11 @@ try {
     await p.getByRole('button', { name: 'Variable' }).click()
     const pad = await left.boundingBox()
     assert(pad.height > 1.5 * fixed.height)
-    assert(await p.evaluate(() => document.body.scrollHeight <= innerHeight))
+    assert(
+      await p.evaluate(
+        () => document.querySelector('#training').getBoundingClientRect().bottom <= innerHeight,
+      ),
+    )
     await p.screenshot({ path: '.local/variable' + width + '.png' })
     const positions = () =>
       p

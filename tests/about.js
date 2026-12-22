@@ -21,8 +21,26 @@ try {
     page.on('response', (r) => {
       if (r.status() >= 400) errors.push(r.url())
     })
-    await page.goto(base + '?v=8')
-    await page.locator('.more a[href^="about"]').click()
+    await page.goto(base + '?v=9')
+    const jump = (id) => page.locator('#links a[href="#' + id + '"]').click()
+    await page.evaluate(() => (window.sessionMark = true))
+    await page.locator('#playNow').click()
+    await page.locator('#left').click()
+    await page.waitForFunction(() => document.querySelector('time').textContent !== '00:00')
+    await jump('project')
+    await page.waitForTimeout(150)
+    const earlier = await page.locator('time').textContent()
+    await page.waitForTimeout(1150)
+    assert.equal(await page.locator('time').textContent(), earlier)
+    assert.equal(await page.locator('#links a[aria-current]').textContent(), 'Project')
+    assert(
+      await page.evaluate(
+        () =>
+          new Set(Array.from(document.querySelectorAll('[id]'), (e) => e.id)).size ===
+          document.querySelectorAll('[id]').length,
+      ),
+    )
+
     await page.waitForFunction(() => document.querySelector('#mm')?.textContent.endsWith('mm'))
     await page.evaluate(() => document.fonts.ready)
     await page.screenshot({ path: '.local/about' + width + '.png' })
@@ -37,7 +55,25 @@ try {
     assert((await travel(270)) > d)
     assert.equal(await travel(120), d)
     console.log(width, d, errors)
-    await page.locator('header .go').click()
+    await page.locator('#delay').press('ArrowRight')
+    assert.equal(await page.locator('#delay').inputValue(), '125')
+    await jump('play')
+    assert(await page.evaluate(() => window.sessionMark))
+    assert.notEqual(await page.locator('time').textContent(), '00:00')
+    await jump('learning')
+    await page.locator('[data-player=physics]').click()
+    await page.waitForFunction(() =>
+      document.querySelector('#hint').textContent.includes('Physics ·'),
+    )
+    assert(await page.evaluate(() => window.sessionMark))
+    await jump('camera')
+    await page.locator('#example-cover').click()
+    await page.waitForFunction(() =>
+      document.querySelector('#status').textContent.includes('yellow'),
+    )
+    await jump('play')
+    assert(await page.evaluate(() => window.sessionMark))
+
     await page.locator('#training').click()
     await page.locator('#lag').fill('120')
     assert.equal(await page.locator('#lagValue').textContent(), '120 ms')
@@ -49,7 +85,13 @@ try {
     await page.locator('#ppo').click()
     await page.waitForFunction(() => document.querySelector('#hint').textContent.includes('PPO ·'))
     if (width === 393) {
-      await page.goto(base + '?v=8&agent=ppo')
+      await jump('learning')
+      await page.locator('#previewPPO').click()
+      assert(await page.evaluate(() => window.sessionMark))
+      await page.waitForFunction(() =>
+        document.querySelector('#hint').textContent.includes('PPO ·'),
+      )
+      await page.goto(base + '?v=9&agent=ppo')
       await page.waitForFunction(() =>
         document.querySelector('#hint').textContent.includes('PPO ·'),
       )

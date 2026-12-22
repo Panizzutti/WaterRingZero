@@ -1,24 +1,12 @@
-article {
-  position: relative;
-  width: min(94vw, 510px);
-  background: #fffbea;
+#camera-panel {
+  padding: 18px;
   border-radius: 26px;
-  padding: 20px;
+  background: #fffdf6;
   box-shadow: 0 12px 30px #103d5622;
   font: 15px/1.35 system-ui;
+  min-width: 0;
 }
-article a {
-  font-weight: bold;
-  color: #18546a;
-  text-decoration: none;
-}
-article h1 {
-  font: italic 38px Sport;
-  transform: none;
-  letter-spacing: 0;
-  margin-top: 12px;
-}
-p {
+#camera-panel p {
   margin: 10px 0;
 }
 .row {
@@ -39,18 +27,18 @@ p {
 }
 .row #live,
 .row #move,
-.row [aria-pressed="true"] {
+.row [aria-pressed='true'] {
   color: white;
   background: var(--ink);
 }
-#preview {
+#photo-preview {
   position: relative;
   margin: 14px 0 0;
   background: #124867;
   border-radius: 12px;
   overflow: hidden;
 }
-#preview canvas,
+#photo-preview canvas,
 video {
   display: block;
   position: static;
@@ -59,15 +47,15 @@ video {
   object-fit: contain;
   touch-action: none;
 }
-#preview video {
+#photo-preview video {
   aspect-ratio: 6/5;
   object-fit: contain;
 }
-#preview [hidden] {
+#photo-preview [hidden] {
   display: none;
 }
 #guide,
-small {
+#camera-panel small {
   display: block;
   font-size: 13px;
   color: #355667;
@@ -82,15 +70,15 @@ small {
   font-weight: 600;
   font-size: 14px;
 }
-small {
+#camera-panel small {
   margin-top: 16px;
 }
 
-details {
+#camera details {
   margin-top: 16px;
   font-size: 14px;
 }
-summary {
+#camera summary {
   font-weight: bold;
   cursor: pointer;
 }
@@ -99,4 +87,65 @@ summary {
     font-size: 14px;
     min-width: 0;
   }
+}
+#camera-panel .row > :not([hidden]) {
+  min-width: 0;
+}
+#example-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+}
+#example-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#example-cover span {
+  position: absolute;
+  bottom: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 10px 16px;
+  border-radius: 24px;
+  background: #fffcf4;
+  box-shadow: 0 3px 15px #082c3a55;
+  font: 16px Barlow;
+}
+#camera-panel video,
+#photo-preview canvas {
+  touch-action: pan-y;
+}
+#camera-panel #edit:not([hidden]) .row {
+  margin-top: 10px;
+}
+#camera-panel #view.cropping {
+  touch-action: none;
+}
+#choose-photo {
+  text-align: center;
+}
+#camera-panel .row > :not([hidden]) {
+  min-height: 44px;
+}
+@media (max-width: 380px) {
+  #camera-panel {
+    padding: 12px;
+  }
+  #camera-panel .row {
+    gap: 4px;
+  }
+  #camera-panel .row > :not([hidden]) {
+    font-size: 13px;
+  }
+}
+#close-camera {
+  margin: 8px 0;
+  min-height: 36px;
+  font-weight: 600;
+  text-decoration: underline;
 }

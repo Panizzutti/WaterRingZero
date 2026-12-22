@@ -26,10 +26,17 @@ try {
   const shot = (id) => p.screenshot({ path: '.local/' + id + '.png' })
   await shot('wide')
   await p.setViewportSize({ width: 852, height: 393 })
+  await p.locator('#links a[href="#play"]').tap()
   const tank = await p.locator('#tank').boundingBox(),
     pump = await p.locator('#left').boundingBox()
   assert(pump.x + pump.width < tank.x)
-  assert(await p.evaluate(() => document.body.scrollHeight <= innerHeight))
+  assert(
+    await p.evaluate(
+      () =>
+        document.querySelector('#training').getBoundingClientRect().bottom <= innerHeight &&
+        document.querySelector('#toy').getBoundingClientRect().bottom <= innerHeight,
+    ),
+  )
   await shot('landscape')
   await p.setViewportSize({ width: 393, height: 852 })
   await tap('training')

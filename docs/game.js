@@ -1,13 +1,16 @@
 import { listToys, saveToy } from './profiles.js?v=7'
 import { prepareEditor, edit, edited, check } from './editor.js?v=7'
-import { scenes } from './scenes.js?v=5'
-import { create, press, step, orient, HZ, W, H } from './physics.js'
-import { renderer } from './render.js'
+import { scenes } from './scenes.js?v=9'
+import { create, press, step, orient, HZ, W, H } from './physics.js?v=7'
+import { renderer } from './render.js?v=7'
 import { shuffle, shapes, arrange } from './layout.js?v=7'
 import { nextDecision } from './planner.js?v=7'
 import results from './general.js?v=7'
 import { makeClock } from './clock.js'
 
+document
+  .querySelectorAll('svg:not([viewBox])')
+  .forEach((el) => el.setAttribute('viewBox', '0 0 24 24'))
 const $ = (s) => document.querySelector(s)
 const buttons = [$('#left'), $('#right')]
 const modes = [...document.querySelectorAll('#mode button')]
@@ -99,8 +102,9 @@ function hint() {
         env.rings.length +
         ' rings on ' +
         (env.pegs.length === 1 ? 'the peg.' : env.pegs.length + ' pegs.')
+  $('#watchNow span').textContent = bot ? 'Stop AI' : 'Watch AI'
   agent.ariaPressed = String(!!bot)
-  $('#agent span').textContent = bot ? 'Stop agent' : 'Watch agent'
+  $('#agent span').textContent = bot ? 'Stop AI' : 'Watch AI'
   modes.forEach((b, i) => (b.ariaPressed = String(i === mode)))
   best()
 }
@@ -111,7 +115,11 @@ function ui() {
   hud.forEach((el, i) => {
     const scene = $('#stage').dataset.scene
     const center = scene === 'sushi' ? W * 0.56 : W * 0.5
-    const x = scene === 'reef' || scene === 'photo' ? (i ? W - 20 : 20) : center + (i ? 20 : -20)
+    const x = ['reef', 'lagoon', 'photo'].includes(scene)
+      ? i
+        ? W - 20
+        : 20
+      : center + (i ? 20 : -20)
     const covered = env.rings.some((r) => r.y > H - 25 && Math.abs(r.x - x) < 28)
     el.classList.toggle('covered', covered)
   })
@@ -288,8 +296,14 @@ function tick() {
     ;[523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.08, 0.28, 0.1 * i))
   }
 }
+let inView = true
+new IntersectionObserver(([entry]) => {
+  inView = entry.isIntersecting
+  clear()
+  clock(null)
+}).observe($('#toy'))
 function frame(now) {
-  if (!dialog.open && !lab.open && !settings.open && !gallery.open && !document.hidden) {
+  if (inView && !dialog.open && !lab.open && !settings.open && !gallery.open && !document.hidden) {
     const dt = clock(now)
     for (let i = 0; i < 2; i++) {
       buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
@@ -312,6 +326,7 @@ function down(i, source, power) {
     stopAgent()
     hint()
   }
+  if ($('#hint').textContent.startsWith('Your turn')) hint()
   held[i] = source
   if (!active) clock(performance.now())
   enable()
@@ -343,6 +358,8 @@ buttons.forEach((b, i) => {
 const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
   if (
+    !inView ||
+    e.target.closest('.chapter') ||
     dialog.open ||
     lab.open ||
     settings.open ||
@@ -449,7 +466,7 @@ function toggleAgent() {
     assisted = true
     agentStart = env.tick
     lagTicks = policyOnly ? Math.round((Number($('#lag').value) * HZ) / 1000) : 0
-    bot = new Worker(new URL('./agent-worker.js?v=8', import.meta.url), { type: 'module' })
+    bot = new Worker(new URL('./agent-worker.js?v=9', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       if (data.ms !== undefined) {
         thinking = data.ms / 1000
@@ -614,6 +631,7 @@ function applySettings(action = 'play') {
     try {
       const name = $('#nickname').value.trim()
       saveToy(name, next)
+      window.dispatchEvent(new Event('toysaved'))
       library = listToys($('#saved'))
       $('#saved').selectedIndex = library.length
       $('#savedStatus').textContent = 'Saved ' + name + ' on this device. Tap Apply to play.'
@@ -679,9 +697,60 @@ if (/^[1-5]$/.test(link.get('pegs'))) {
   reset(true)
 } else if (link.get('toy') === 'wide') wide()
 else reset()
-if (link.get('agent') === 'ppo') {
+function previewRun() {
   $('#lag').value = '120'
   $('#lag').oninput()
   watch(true, false, false, true)
 }
+$('#previewPPO').onclick = previewRun
+$('#watchNow').onclick = toggleAgent
+// Keep the full controls in view when the toy changes size in landscape.
+window.addEventListener('orientationchange', () => {
+  if (inView)
+    window.addEventListener(
+      'resize',
+      () => requestAnimationFrame(() => $('#play').scrollIntoView()),
+      { once: true },
+    )
+})
+$('#playNow').onclick = () => {
+  if (bot) stopAgent()
+  if (env.won) reset()
+  hint()
+  $('#play').focus({ preventScroll: true })
+  $('#hint').textContent = 'Your turn · Tap either pump to start.'
+  if (active) $('#hint').textContent = 'Your turn · Tap either pump to keep playing.'
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    for (const button of buttons)
+      button.animate([{ scale: 1 }, { scale: 1.07 }, { scale: 1 }], {
+        duration: 500,
+        iterations: 2,
+      })
+}
+for (const button of document.querySelectorAll('[data-player]')) {
+  button.onclick = () => {
+    $('#' + button.dataset.player).click()
+    location.hash = 'play'
+    $('#play').scrollIntoView()
+  }
+}
+for (const a of lab.querySelectorAll('a[href^="#"]')) a.onclick = () => lab.close()
+const links = [...document.querySelectorAll('#links a')]
+let selected = links[0]
+function markSection() {
+  const current =
+    links.findLast((a) => $(a.hash).getBoundingClientRect().top <= innerHeight * 0.32) ?? links[0]
+  if (current === selected) return
+  selected?.removeAttribute('aria-current')
+  current.setAttribute('aria-current', 'location')
+  selected = current
+}
+window.addEventListener('scroll', markSection, { passive: true })
+window.addEventListener('resize', markSection)
+markSection()
+if (link.get('agent') === 'ppo' && (!location.hash || location.hash === '#play')) {
+  previewRun()
+  $('#play').scrollIntoView()
+}
+if (!location.hash && (link.has('toy') || link.has('pegs'))) $('#play').scrollIntoView()
 requestAnimationFrame(frame)

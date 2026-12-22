@@ -7,6 +7,7 @@ const types = {
   '.js': 'text/javascript',
   '.woff2': 'font/woff2',
   '.jpg': 'image/jpeg',
+  '.json': 'application/json',
   '.bin': 'application/octet-stream',
   '.svg': 'image/svg+xml',
 }

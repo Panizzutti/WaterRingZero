@@ -9,7 +9,7 @@ import { controller } from './policy.js?v=4'
 import fixed from './fixed.js?v=4'
 import variable from './variable.js?v=4'
 
-const $ = (s) => document.querySelector(s)
+const $ = (s) => document.querySelector('#camera-panel ' + s)
 const video = $('video'),
   view = $('#view'),
   ctx = view.getContext('2d'),
@@ -28,7 +28,9 @@ let stream,
   tool = 'rings',
   revision = 0
 let sourceID = 0
+let opening = false
 function stop() {
+  opening = false
   sourceID++
   stream?.getTracks().forEach((t) => t.stop())
   stream = null
@@ -36,14 +38,24 @@ function stop() {
   video.hidden = true
   view.hidden = false
   $('#live').textContent = 'Open camera'
+  $('#close-camera').hidden = true
+  $('#edit').hidden = !box
+  $('#example-cover').hidden = !!box
+  $('#demo').hidden = !box
 }
-window.onpagehide = stop
-document.onvisibilitychange = () => {
-  if (document.hidden && stream) {
+window.addEventListener('pagehide', stop)
+function closeCamera() {
+  if (stream || opening) {
     stop()
     status.textContent = 'Camera closed.'
   }
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) closeCamera()
+})
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting) closeCamera()
+}).observe($('#photo-preview'))
 function show() {
   ctx.drawImage(frame, ...box, 0, 0, view.width, view.height)
   for (const p of [...rings, ...posts]) {
@@ -64,6 +76,7 @@ function show() {
 }
 function choose(next) {
   tool = next
+  view.classList.toggle('cropping', tool === 'crop')
   for (const id of ['rings', 'pegs', 'crop']) $('#' + id).ariaPressed = String(tool === id)
   $('#guide').textContent =
     next === 'crop'
@@ -114,6 +127,8 @@ function capture(image, w, h) {
   frame.height = Math.max(1, Math.round(h * scale))
   frame.getContext('2d').drawImage(image, 0, 0, frame.width, frame.height)
   stop()
+  $('#example-cover').hidden = true
+  $('#demo').hidden = false
   $('#restore').click()
 }
 $('#restore').onclick = () => {
@@ -126,6 +141,9 @@ $('#live').onclick = async () => {
     return
   }
   revision++
+  opening = true
+  $('#photo-preview').scrollIntoView({ block: 'center' })
+  $('#close-camera').hidden = false
   const id = ++sourceID
   try {
     const media = await navigator.mediaDevices.getUserMedia({
@@ -136,12 +154,16 @@ $('#live').onclick = async () => {
       media.getTracks().forEach((t) => t.stop())
       return
     }
+    opening = false
+    $('#example-cover').hidden = true
+    $('#demo').hidden = false
     stream = media
     video.srcObject = media
     video.hidden = false
     view.hidden = true
     $('#edit').hidden = true
     await video.play()
+    if (id !== sourceID) return
     $('#live').textContent = 'Capture'
     status.textContent = 'Capture the whole tank, then crop to its edges.'
   } catch {
@@ -163,6 +185,8 @@ async function load(url) {
     status.textContent = 'Choose a readable photo.'
   }
 }
+$('#choose-photo').onclick = () => $('#file').click()
+$('#close-camera').onclick = closeCamera
 $('#file').onchange = async (e) => {
   const file = e.target.files[0]
   if (!file) return
@@ -174,7 +198,7 @@ $('#file').onchange = async (e) => {
     e.target.value = ''
   }
 }
-$('#demo').onclick = () => load('assets/example.jpg')
+$('#example-cover').onclick = $('#demo').onclick = () => load('assets/example.jpg')
 for (const id of ['crop', 'rings', 'pegs']) $('#' + id).onclick = () => choose(id)
 function point(e) {
   const r = view.getBoundingClientRect()
@@ -233,7 +257,12 @@ view.onpointerup = (e) => {
 }
 let values, network
 let suggestion = 0
-const profiles = listToys($('#calibration'))
+let profiles = listToys($('#calibration'))
+window.addEventListener('toysaved', () => {
+  const selected = $('#calibration').selectedIndex
+  profiles = listToys($('#calibration'))
+  $('#calibration').selectedIndex = selected
+})
 $('#calibration').onchange = () => {
   suggestion++
   $('#selector').selectedIndex = 0

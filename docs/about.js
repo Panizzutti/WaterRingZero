@@ -1,7 +1,7 @@
-import { create, press, step, fork, HZ } from './physics.js'
-import { renderer } from './render.js'
+import { create, press, step, fork, HZ } from './physics.js?v=7'
+import { renderer } from './render.js?v=7'
 const $ = (id) => document.getElementById(id)
-const draw = renderer($('water'), $('objects'))
+const draw = renderer($('demo-water'), $('demo-objects'))
 const ctx = $('trail').getContext('2d')
 const e = create(123)
 press(e, 0)
@@ -45,3 +45,48 @@ function update() {
 }
 $('delay').oninput = update
 update()
+
+// This is a fixed validation snapshot. Exploring earlier evaluations leaves
+// the playable checkpoint unchanged.
+async function trainingHistory() {
+  const response = await fetch('./validation.json?v=9')
+  if (!response.ok) return
+  const { baseline, validation } = await response.json()
+  const x = (i) => 36 + (i * 313) / (validation.length - 1)
+  const y = (wins) => 111 - (wins - 115) * 2.65
+  for (const wins of [120, 130, 140, 150]) {
+    const text = document.createElementNS('http://www.w3.org/2000/svg', 'text')
+    text.setAttribute('x', 0)
+    text.setAttribute('y', y(wins) + 4)
+    text.textContent = wins
+    const line = document.createElementNS(text.namespaceURI, 'path')
+    line.setAttribute('d', 'M36 ' + y(wins) + 'H349')
+    $('grid').append(text, line)
+  }
+  $('reference').setAttribute('d', 'M36 ' + y(baseline.wins) + 'H349')
+  $('curve').setAttribute('points', validation.map(({ wins }, i) => x(i) + ',' + y(wins)).join(' '))
+  const slider = $('checkpoint')
+  slider.max = validation.length - 1
+  slider.value = slider.max
+  function select() {
+    const i = slider.valueAsNumber
+    const { episodes, wins, seconds, presses } = validation[i]
+    $('steps').textContent = episodes.toLocaleString('en-US')
+    slider.setAttribute(
+      'aria-valuetext',
+      episodes + ' training games, ' + wins + ' wins in 600 trials',
+    )
+    $('point').setAttribute('cx', x(i))
+    $('point').setAttribute('cy', y(wins))
+    const row = $('candidate').cells
+    row[1].textContent = wins
+    row[2].textContent = seconds.toFixed(2) + ' s'
+    row[3].textContent = presses.toFixed(2)
+  }
+  slider.oninput = select
+  select()
+  $('history').hidden = false
+}
+trainingHistory().catch(() => {
+  $('history').hidden = true
+})

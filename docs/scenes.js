@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector)
 const names = {
+  lagoon: 'Lagoon',
   reef: 'Coral reef',
   duck: 'Duck & cover',
   space: 'Purrbit',
@@ -14,7 +15,7 @@ export function scenes(store, pause) {
   let selected = store('scene'),
     objectURL,
     layout
-  if (!Object.hasOwn(names, selected)) selected = 'reef'
+  if (!Object.hasOwn(names, selected)) selected = 'lagoon'
   roll.checked = store('rollArt') === 'true'
 
   function draw() {
@@ -26,7 +27,7 @@ export function scenes(store, pause) {
     for (const b of $('#scenes').children) b.ariaPressed = String(b.dataset.scene === selected)
     // Fit the painted insert inside the shoulders of a shaped tank, with
     // a soft bleed beyond the print so the glass stays filled to the rim.
-    art.hidden = !layout || selected === 'reef' || selected === 'photo'
+    art.hidden = !layout || ['reef', 'lagoon', 'photo'].includes(selected)
     if (!art.hidden) {
       const h = layout.height
       let left = 0,
