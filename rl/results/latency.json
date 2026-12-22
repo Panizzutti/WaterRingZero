@@ -1,0 +1,55 @@
+{
+  "ideal": {
+    "games": 1000,
+    "wins": 207,
+    "seconds": 39.5,
+    "presses": 46.56,
+    "delayMs": 0,
+    "missing": 0,
+    "fraction": 0.52
+  },
+  "noise": {
+    "games": 1000,
+    "wins": 194,
+    "seconds": 39.7,
+    "presses": 45.04,
+    "delayMs": 0,
+    "missing": 3.87,
+    "fraction": 0.52
+  },
+  "camera": {
+    "games": 1000,
+    "wins": 225,
+    "seconds": 39.37,
+    "presses": 45.71,
+    "delayMs": 120.64,
+    "missing": 3.85,
+    "fraction": 0.54
+  },
+  "byJet": {
+    "Classic": {
+      "games": 100,
+      "ideal": 97,
+      "noise": 94,
+      "camera": 96
+    },
+    "Floor": {
+      "games": 300,
+      "ideal": 46,
+      "noise": 39,
+      "camera": 61
+    },
+    "Mixed": {
+      "games": 300,
+      "ideal": 43,
+      "noise": 43,
+      "camera": 39
+    },
+    "Sides": {
+      "games": 300,
+      "ideal": 21,
+      "noise": 18,
+      "camera": 29
+    }
+  }
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#a5dcd3">
+<title>How WaterRingZero works</title>
+<meta name="description" content="How WaterRingZero simulates a two-button water toy, trains a neural player and tests the delay between seeing a ring and pressing a pump.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="about.css?v=8">
+</head>
+<body>
+<header><a class="word" href="./?v=8">WATERRING<span>ZERO</span></a><a href="https://github.com/Panizzutti/WaterRingZero">GitHub ↗</a><a class="go" href="./?v=8">Play</a></header>
+<main>
+<section class="hero">
+<div>
+<small>The project</small>
+<h1>Can a robot beat a <em>water ring toy?</em></h1>
+<p>Two buttons. Two water jets. Land every ring on a peg at once. One bad press can lift a whole stack off again.</p>
+<p>In WaterRingZero, an agent learns <b>when to press, how hard, and when to wait.</b> The goal is a robot that plays unfamiliar toys with a camera and two mechanical fingers.</p>
+</div>
+<figure>
+<div class="glass" role="img" aria-label="The dashed circle marks a ring at capture. The solid rings show the scene when the actuator reaches the pump.">
+<canvas id="water"></canvas><canvas id="objects"></canvas><canvas id="trail" width="800" height="670"></canvas>
+</div>
+<figcaption>
+<label for="delay">Camera to button <output id="ms">120 ms</output></label>
+<input id="delay" type="range" min="0" max="270" step="5" value="120">
+<div class="measure"><span>Ring displacement</span><output id="mm" for="delay">—</output></div>
+</figcaption>
+</figure>
+</section>
+<section class="timing">
+<small>Try the slider</small>
+<h2>The water keeps moving</h2>
+<p>The dashed circle marks where the camera saw one ring, 200 ms after a left press. Slide forward to see the instant the next press would land. The distance is the change in the ring’s horizontal and vertical position in this simulation.</p>
+<div class="steps">
+<article><b>01</b><h3>Capture</h3><p>Training simulates a camera at 15, 24, 30 or 60 frames per second. It adds position errors and sometimes drops the observation entirely.</p></article>
+<article><b>02</b><h3>Decide</h3><p>The policy reads two views of the rings, the tank geometry and its tilt. The new network also gets the age of the image and an estimate of motor travel time.</p></article>
+<article><b>03</b><h3>Press</h3><p>The motor takes time to reach the button. The simulator varies that time on every stroke and keeps at least 200 ms between agent presses across both buttons.</p></article>
+</div>
+<p class="note">These delays are estimates. Measuring the time from camera exposure to water movement on a physical toy is still part of the work.</p>
+</section>
+<section>
+<small>The experiment</small>
+<h2>How much does timing matter?</h2>
+<p>The released Neural player faced the same 1,000 starting positions three times. Each set included 100 Classic games and 900 shuffled games, split evenly between fixed and variable power. A win means every ring was on a peg within 45 seconds.</p>
+<div class="results">
+<table>
+<thead><tr><th>Observation</th><th>Wins</th><th>Time</th><th>Presses</th></tr></thead>
+<tbody>
+<tr><th>Clean positions</th><td>207</td><td>39.50 s</td><td>46.56</td></tr>
+<tr><th>Noise + missed frames</th><td>194</td><td>39.70 s</td><td>45.04</td></tr>
+<tr><th>Both + delay</th><td>225</td><td>39.37 s</td><td>45.71</td></tr>
+</tbody>
+</table>
+<p class="note">Means include timeouts. The last condition averaged 121 ms of simulated delay. All three use generated ring coordinates. <a href="https://github.com/Panizzutti/WaterRingZero/blob/main/rl/results/latency.json">Results ↗</a></p>
+</div>
+<p><b>The tank makes a big difference.</b> With delay, the agent won 96 of 100 Classic games. On shuffled toys it won 61 of 300 with floor jets, 39 of 300 with one side jet and 29 of 300 with two side jets.</p>
+<p>In this sample the delayed player finished 31 more games than the player with noise alone. Changing the timing of a jet can move an entire stack. This result gives us a baseline to test again on other toys and delays.</p>
+</section>
+<section>
+<small>Inside the game</small>
+<h2>Three ways to play</h2>
+<p>The game simulates rotating 3D rings, walls, water jets, drag and collisions at 180 steps per second. A simplified flow model keeps it fast enough for a phone. Choose <b>How it learns</b> under the toy to try each player.</p>
+<div class="steps players">
+<article><h3>Neural</h3><p>A network scores waiting and pressing either pump. It works from front-view coordinates, so it can also accept tracks from a camera.</p></article>
+<article><h3>Physics</h3><p>The planner simulates possible strokes up to 1.7 seconds ahead. It knows each ring’s depth and velocity, which a single camera cannot directly see.</p></article>
+<article><h3>Hybrid</h3><p>The default agent combines the network’s scores with the planner’s predictions. Deep search can explore longer sequences before play begins.</p></article>
+</div>
+<p>In a separate 72-game comparison, Neural won 18, Physics won 44 and Hybrid won 47. Those games used a different mix of tanks from the timing experiment. <a href="https://github.com/Panizzutti/WaterRingZero#training-and-results">See the breakdown ↗</a></p>
+</section>
+<section>
+<small>Training</small>
+<h2>Learning across toys</h2>
+<p><b>On the site.</b> A physics teacher tested five possible moves at each of 18,420 decisions across 2,048 simulated games. A neural network learned to predict the scores. Another 2,304 trials of reinforcement learning tuned how it picks a move. Finishing quickly earns more reward and each press has a cost.</p>
+<p><b>The next policy.</b> A separate training run uses proximal policy optimization (PPO) to update the entire network. It varies tank shapes, one to five pegs, three to twelve rings, bottom and side jets, tilt, water resistance and input delays. It rewards getting rings onto pegs and finishing while spending fewer strokes.</p>
+<div class="target"><strong>1,000,000</strong> training games at most</div>
+<p>Every 2,048 games the candidate plays 600 separate validation games. Its score combines wins, the fraction of rings on pegs over time, game duration and press count. After 12 checks without a gain of at least half a point over the saved best, training stops early.</p>
+<p>At the end, the selected network and the released player face the same 1,000 delayed test games. A separate preview lets you try an early checkpoint. Hybrid remains the default player. <a href="https://github.com/Panizzutti/WaterRingZero/tree/main/rl/long">Training code ↗</a></p>
+<div class="results">
+<table>
+<thead><tr><th>Player</th><th>Wins / 600</th><th>Time</th><th>Presses</th></tr></thead>
+<tbody>
+<tr><th>Neural</th><td>131</td><td>39.51 s</td><td>45.52</td></tr>
+<tr><th>PPO · 2,048</th><td>129</td><td>39.23 s</td><td>37.42</td></tr>
+<tr><th>PPO · 4,096</th><td>119</td><td>39.41 s</td><td>34.24</td></tr>
+<tr><th>PPO · 6,144</th><td>127</td><td>39.35 s</td><td>35.55</td></tr>
+</tbody>
+</table>
+<p class="note">Each row uses the same 600 validation games with simulated camera errors and delay. The number after PPO counts training games. Times and presses include timeouts. <a href="https://github.com/Panizzutti/WaterRingZero/blob/main/rl/results/ppo-6144.json">Validation data ↗</a></p>
+</div>
+<p>The 6,144-game preview used about ten fewer presses per game than Neural and won four fewer games. The goal is to keep that economy while improving the win rate.</p>
+<p><a class="go" href="./?v=8&amp;agent=ppo">Watch PPO with 120 ms delay →</a></p>
+</section>
+<section>
+<small>From simulation to hardware</small>
+<h2>Can it see my toy?</h2>
+<p>Try a front-facing photo in the camera test. A separate detector trained on 21,600 synthetic images. On 256 unseen synthetic images it counted the rings exactly 135 times and the peg tips 225 times. Overlapping rings are easy to miss. Check the markers before requesting a move.</p>
+<p>The camera tool processes still images on your device. Continuous tracking, motor control and calibration against real water jets remain open. No physical robot win rate has been measured.</p>
+<footer><a class="go" href="camera.html?v=7">Try a photo</a><a href="./?v=8">Back to the game →</a></footer>
+</section>
+</main>
+<script type="module" src="about.js?v=8"></script>
+</body></html>

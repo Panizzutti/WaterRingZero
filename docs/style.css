@@ -1140,3 +1140,19 @@ main:not(.shuffled) #classic,
   margin-top: 8px;
   max-width: 100%;
 }
+.more {
+  gap: 3cqw;
+}
+.latency {
+  display: block;
+  margin: 16px 0 8px;
+}
+.latency output {
+  float: right;
+}
+.latency input {
+  width: 100%;
+  accent-color: var(--orange);
+  margin: 4px 0;
+  height: 28px;
+}

@@ -1,0 +1,288 @@
+@font-face {
+  font-family: Barlow;
+  src: url(assets/body.woff2);
+}
+@font-face {
+  font-family: Sport;
+  src: url(assets/type.woff2);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #113d56;
+  background: linear-gradient(#a5dcd3, #ecf6e8 900px, #fffbed);
+  font:
+    17px/1.53 system-ui,
+    sans-serif;
+}
+header,
+section,
+footer {
+  max-width: 1020px;
+  margin: auto;
+}
+header,
+footer,
+.measure,
+label {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+header,
+footer,
+small,
+label,
+.measure,
+.target,
+th,
+td {
+  font-family: Barlow, system-ui, sans-serif;
+}
+header {
+  padding: 24px 28px;
+}
+.word {
+  font:
+    clamp(23px, 4vw, 36px) Sport,
+    sans-serif;
+  margin-right: auto;
+  text-decoration: none;
+}
+.word span,
+em {
+  color: #c63819;
+  font-style: normal;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+.go {
+  background: #113d56;
+  color: white;
+  border-radius: 32px;
+  text-decoration: none;
+  padding: 9px 23px;
+  box-shadow: 0 3px #082337;
+}
+.go:hover {
+  background: #205573;
+}
+section {
+  padding: clamp(32px, 5vw, 62px) 28px;
+  max-width: 830px;
+}
+section + section {
+  border-top: 2px solid #113d5636;
+}
+.hero {
+  max-width: 1020px;
+  display: grid;
+  grid-template-columns: 1.04fr 1fr;
+  gap: 5%;
+  align-items: center;
+}
+h1,
+h2,
+h3,
+.target strong {
+  font:
+    normal clamp(48px, 6.6vw, 74px)/0.98 Sport,
+    sans-serif;
+  text-transform: uppercase;
+  text-wrap: balance;
+  margin: 12px 0 20px;
+}
+h2 {
+  font-size: clamp(36px, 5vw, 50px);
+}
+h3 {
+  font-size: 29px;
+  margin: 12px 0;
+}
+p {
+  margin: 0 0 16px;
+}
+p:last-child {
+  margin-bottom: 0;
+}
+small {
+  font-size: 14px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+figure {
+  margin: 0;
+  background: #fffbea;
+  box-shadow:
+    0 5px #113d56,
+    0 16px 30px #12515b29;
+  border: 2px solid;
+  border-radius: 32px;
+  padding: 12px;
+}
+.glass {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 3px solid;
+  background: url(assets/reef.jpg) center/cover;
+  aspect-ratio: 160/134;
+}
+canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+figcaption {
+  padding: 12px 10px 4px;
+}
+.measure,
+label {
+  justify-content: space-between;
+}
+input {
+  width: 100%;
+  margin: 0;
+  height: 36px;
+  accent-color: #ce4019;
+  cursor: pointer;
+}
+output {
+  font:
+    26px Sport,
+    sans-serif;
+  color: #b73618;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin: 28px 0;
+}
+article {
+  border-top: 3px solid;
+  padding-top: 12px;
+  font-size: 16px;
+}
+article b {
+  color: #b73618;
+}
+.players article {
+  padding-top: 2px;
+}
+.results,
+.target {
+  border: 2px solid;
+  background: #fffbea;
+  padding: 16px 22px 18px;
+  border-radius: 22px;
+  margin: 24px 0;
+  box-shadow: 0 4px #113d56;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+td,
+th {
+  text-align: right;
+  padding: 10px 0;
+  font-weight: normal;
+}
+th:first-child {
+  text-align: left;
+}
+tbody tr {
+  border-top: 1px solid #113d5633;
+}
+tbody tr:last-child {
+  color: #ac3116;
+}
+.note {
+  font-size: 15px;
+  margin-top: 12px;
+}
+.target {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  line-height: 1.2;
+}
+.target strong {
+  font-size: clamp(36px, 8vw, 60px);
+  margin: 0;
+  color: #b73618;
+}
+footer {
+  padding: 14px 0 38px;
+}
+@media (max-width: 740px) {
+  body {
+    font-size: 16px;
+  }
+  header,
+  section {
+    padding-inline: 19px;
+  }
+  header,
+  footer {
+    gap: 14px;
+    font-size: 15px;
+  }
+  .go {
+    padding: 8px 16px;
+  }
+  .hero {
+    grid-template-columns: auto;
+    gap: 25px;
+    padding-top: 15px;
+    padding-bottom: 38px;
+    max-width: 520px;
+  }
+  .steps {
+    grid-template-columns: auto;
+    gap: 16px;
+  }
+  article {
+    padding-top: 4px;
+  }
+  article b {
+    float: left;
+    margin: 12px 12px 0 0;
+  }
+  .results {
+    padding: 10px 12px 14px;
+  }
+  table {
+    font-size: clamp(12px, 3.55vw, 16px);
+  }
+  th:first-child {
+    width: 39%;
+  }
+  td {
+    white-space: nowrap;
+  }
+  .measure,
+  label {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .target {
+    padding: 15px;
+    gap: 12px;
+  }
+}
+section p .go {
+  display: inline-block;
+  margin: 8px 0;
+  padding-inline: 16px;
+  font:
+    16px Barlow,
+    system-ui,
+    sans-serif;
+}

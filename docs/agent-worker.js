@@ -2,13 +2,31 @@ import readout from './readout.js?v=7'
 import { planner, neuralPlayer, advance } from './planner.js?v=7'
 import { solve } from './search.js?v=7'
 import { loadStrategy } from './strategy.js?v=7'
+import { HZ } from './physics.js?v=7'
+import { delayedPlayer, loadActor } from './delayed.js?v=8'
 let model
 let decide,
   plan,
   expected = 0
 self.onmessage = async ({
-  data: { env, ahead, adjustable, seed, policyOnly, physicsOnly, deep },
+  data: { env, ahead, adjustable, seed, policyOnly, physicsOnly, deep, preview, lagTicks },
 }) => {
+  if (!decide && preview) {
+    const response = await fetch(new URL('./ppo.bin?v=8', import.meta.url))
+    if (!response.ok) throw Error('PPO preview unavailable')
+    const pick = delayedPlayer(
+      loadActor(new Float32Array(await response.arrayBuffer())),
+      adjustable,
+    )
+    // The browser models a fixed total delay. Allocate half to motor transit.
+    const ms = (lagTicks * 1000) / HZ
+    let previous
+    decide = (image) => {
+      const gap = previous === undefined ? 400 : ((image.tick - previous) * 1000) / HZ
+      previous = image.tick
+      return pick(image, { age: ms / 2, motor: ms / 2, gap })
+    }
+  }
   if (!decide) {
     if (!physicsOnly) {
       const response = await fetch(new URL('./strategy.bin?v=7', import.meta.url))

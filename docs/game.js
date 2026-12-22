@@ -28,6 +28,7 @@ let env,
   pending,
   physicsOnly = false,
   policyOnly = false,
+  preview = false,
   deep = false,
   config = {},
   seed,
@@ -187,7 +188,15 @@ function fire(i, power) {
   strokes++
   if (bot)
     $('#hint').textContent =
-      (policyOnly ? 'Policy' : deep ? 'Search' : physicsOnly ? 'Physics' : 'Planner') +
+      (preview
+        ? 'PPO'
+        : policyOnly
+          ? 'Policy'
+          : deep
+            ? 'Search'
+            : physicsOnly
+              ? 'Physics'
+              : 'Planner') +
       ' · ' +
       strokes +
       (strokes === 1 ? ' press' : ' presses') +
@@ -210,16 +219,25 @@ function stopAgent() {
   pending = null
   physicsOnly = false
   policyOnly = false
+  preview = false
   deep = false
+}
+let captureAt = null
+let lagTicks = 0
+$('#lag').oninput = () => {
+  $('#lagValue').textContent = $('#lag').value + ' ms'
 }
 function requestPlan(ahead) {
   pending = null
+  captureAt = null
   bot.postMessage({
     env,
     ahead,
     adjustable: !!mode,
     physicsOnly,
     policyOnly,
+    preview,
+    lagTicks,
     deep,
     seed: ahead === 0 ? seed : undefined,
   })
@@ -231,10 +249,15 @@ function tick() {
     hint()
     $('#hint').textContent = 'Agent stopped after 45s. Take over or try again.'
   }
+  if (bot && policyOnly && captureAt !== null && env.tick >= captureAt) requestPlan(0)
   if (bot && pending && env.tick >= pending.at && performance.now() - lastStroke >= 200) {
     const { action } = pending
     if (action) fire(action.side, action.power)
-    requestPlan(nextDecision(action, policyOnly))
+    if (policyOnly) {
+      // Only capture real frames. No forward simulation for neural inference.
+      captureAt = pending.at - lagTicks + nextDecision(action, true)
+      pending = null
+    } else requestPlan(nextDecision(action))
   }
   const was = env.count
   step(env)
@@ -402,16 +425,18 @@ $('#training').onclick = () => {
   clock(null)
 }
 $('#back').onclick = () => lab.close()
-function watch(only, search = false, physical = false) {
+function watch(only, search = false, physical = false, experimental = false) {
   lab.close()
   reset(true)
   deep = search
   physicsOnly = physical
+  preview = experimental
   policyOnly = only
   toggleAgent()
 }
 $('#deep').onclick = () => watch(false, true)
 $('#plain').onclick = () => watch(true)
+$('#ppo').onclick = () => watch(true, false, false, true)
 $('#physics').onclick = () => watch(false, false, true)
 $('#planned').onclick = () => watch(false)
 agent.onclick = toggleAgent
@@ -423,7 +448,8 @@ function toggleAgent() {
     clear()
     assisted = true
     agentStart = env.tick
-    bot = new Worker(new URL('./agent-worker.js?v=7', import.meta.url), { type: 'module' })
+    lagTicks = policyOnly ? Math.round((Number($('#lag').value) * HZ) / 1000) : 0
+    bot = new Worker(new URL('./agent-worker.js?v=8', import.meta.url), { type: 'module' })
     bot.onmessage = ({ data }) => {
       if (data.ms !== undefined) {
         thinking = data.ms / 1000
@@ -433,7 +459,7 @@ function toggleAgent() {
           thinking.toFixed(1) +
           's search'
       }
-      pending = data
+      pending = { ...data, at: data.at + lagTicks }
       if (!active) clock(null)
       active = true
     }
@@ -653,4 +679,9 @@ if (/^[1-5]$/.test(link.get('pegs'))) {
   reset(true)
 } else if (link.get('toy') === 'wide') wide()
 else reset()
+if (link.get('agent') === 'ppo') {
+  $('#lag').value = '120'
+  $('#lag').oninput()
+  watch(true, false, false, true)
+}
 requestAnimationFrame(frame)

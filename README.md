@@ -1,6 +1,6 @@
 # WaterRingZero
 
-[**Play in your browser**](https://panizzutti.github.io/WaterRingZero/) · [Wide side-jet demo](https://panizzutti.github.io/WaterRingZero/?v=7&toy=wide) · [Test a real toy](#camera-test) · [Physics](#physics) · [Training and results](#training-and-results) · [Robot interface](#robot-interface)
+[**Play in your browser**](https://panizzutti.github.io/WaterRingZero/) · [How the project works](https://panizzutti.github.io/WaterRingZero/about.html?v=8) · [Wide side-jet demo](https://panizzutti.github.io/WaterRingZero/?v=7&toy=wide) · [Test a real toy](#camera-test) · [Physics](#physics) · [Training and results](#training-and-results) · [Robot interface](#robot-interface)
 
 Try [one peg](https://panizzutti.github.io/WaterRingZero/?v=7&pegs=1), [three pegs](https://panizzutti.github.io/WaterRingZero/?v=7&pegs=3) or [five pegs](https://panizzutti.github.io/WaterRingZero/?v=7&pegs=5). Classic starts with two pumps, six rings and two pegs. Distribute all rings across any of the available pegs. Empty pegs are allowed. The rings have to stay threaded together for half a second. A strong jet can knock a ring back off.
 
@@ -42,6 +42,7 @@ node tests/wide.js
 node tests/multi.js
 node tests/scenes.js
 node tests/camera.js
+node tests/about.js
 ```
 
 GitHub Pages serves the full game from `main/docs`. The rendering, physics and policy all run on the device. The separate camera test requests camera permission only when you choose Open camera.
@@ -116,6 +117,22 @@ wait
 node rl/benchmark.js
 ```
 
+## Testing camera delay
+
+Try the [interactive timing example](https://panizzutti.github.io/WaterRingZero/about.html?v=8) or set **Neural player delay** in **How it learns**. The game applies a fixed delay to clean positions. The [training and evaluation tools](rl/long/README.md) also simulate noise, missed observations and variable processing and actuator times. The recorded [timing study](rl/results/latency.json) compares the released neural player on the same 1,000 starts in each row.
+
+| Simulated observation | Classic /100 | Floor /300 | Mixed /300 | Side /300 | Total /1,000 | Mean time | Mean strokes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clean | 97 | 46 | 43 | 21 | 207 | 39.50 s | 46.56 |
+| Position noise and frame loss | 94 | 39 | 43 | 18 | 194 | 39.70 s | 45.04 |
+| Noise, loss and delay | 96 | 61 | 39 | 29 | 225 | 39.37 s | 45.71 |
+
+Time and strokes include 45-second timeouts. The third row averages 120.64 ms of simulated delay. A change in the timing of a single jet can affect many rings. The observed difference does not establish a general advantage for lag. All observations here use generated coordinates. Hardware and visual tracking error remain unmeasured.
+
+The PPO experiment trains the entire neural policy for up to one million distinct games. It checks progress on 600 validation games every 2,048 starts and stops after 12 checks without a qualifying improvement. [Run and resume instructions](rl/long/README.md) cover checkpoints, the reward and separate test games.
+
+[Watch the PPO preview with 120 ms delay](https://panizzutti.github.io/WaterRingZero/?v=8&agent=ppo). This is a fixed checkpoint after 6,144 training games. On the [600 validation starts](rl/results/ppo-6144.json) the preview won 127 and averaged 35.55 strokes. The released neural policy won 131 and averaged 45.52 strokes. The preview has yet to improve win rate. Hybrid remains the default. The browser splits the slider delay evenly between frame age and motor travel, rounded to the nearest physics tick.
+
 ## Camera test
 
 [Open on a phone](https://panizzutti.github.io/WaterRingZero/camera.html?v=7). Capture a straight-on photo, select **Crop** and drag around the water chamber. Yellow circles mark rings and cyan squares mark peg tips. Tap to correct misses or remove false detections. Choose the model and power mode, then **Suggest move**. Take a new image after the stroke. The camera stops on capture or when the page is hidden. Images and inference stay in the browser.
@@ -142,6 +159,12 @@ node robot/replay.js fixed robot/console.json < robot/console.jsonl
 ```
 
 The [tracked adapter](robot/tracked.js) takes a measured outline, ring scale, two outlets and one to five ordered pegs once. Rectify the camera to the 160 × 134 reference field with bottom-left origin and preserve the empty space above shallow chambers. Send ring centres, timestamp in milliseconds, tilt and pitch in radians. A change in count, invalid geometry or frames less than 400 ms apart suppress a stroke. Completion stops the session. This is a dry run for an external tracker.
+
+For timing-aware replay, supply capture time `t` and decision time `now` on the same monotonic millisecond clock. Put the estimated travel time `motorMs` on the profile or frame. Without these optional fields replay assumes zero delay. Observations over 200 ms old, predicted total delays over 300 ms and proposed contacts less than 200 ms apart suppress a stroke. Pass a local PPO actor file to use the timing features.
+
+```sh
+node robot/replay.js variable robot/console.json .local/million/current.bin < robot/console.jsonl
+```
 
 The [older adapter](robot/adapter.js) also supports a [pixel-coordinate stream](robot/example.jsonl) for the original residual controller.
 
