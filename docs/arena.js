@@ -1,5 +1,6 @@
+import { collection } from './collection.js?v=11'
 import { celebrate, resetCheers } from './cheers.js?v=10'
-import { makeBoss, makeDirector, makeRound } from './arena-engine.js?v=10'
+import { makeBoss, makeDirector, makeRound } from './arena-engine.js?v=11'
 import { loadActor } from './delayed.js?v=8'
 import { create, W, H, HZ } from './physics.js?v=7'
 import { shuffle, shapes, capacity } from './layout.js?v=7'
@@ -175,10 +176,72 @@ function showGlass(id, env, background = 'lagoon') {
   tank.style.backgroundImage = 'url(assets/' + background + '.jpg)'
 }
 
-function begin(spec, n, actor) {
+const scores = collection(async (tier, online) => {
+  if (online !== shared || !round)
+    return { message: 'Please reopen this tier after the arena connects.' }
+  if (!shared) {
+    next(makeBoss(seed()), tier.id)
+    if (paused) $('arena-pause').click()
+    return { played: true }
+  }
+  try {
+    const response = await fetch('challenges', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'tier', tier: tier.id, seed: seed() }),
+      signal: AbortSignal.timeout(8000),
+    })
+    if (response.status === 429)
+      return {
+        message: 'Try again in ' + (response.headers.get('Retry-After') || 10) + ' seconds.',
+      }
+    const data = await response.json()
+    if (response.status === 402)
+      return { tickets: data.tickets, message: 'Watch another round for more tickets.' }
+    if (!response.ok) throw Error()
+    return {
+      tickets: data.tickets,
+      message: tier.name + ' boss #' + data.id + ' queued. Watch for your number.',
+    }
+  } catch {
+    return { message: 'Could not confirm the request. Check your balance in a moment.' }
+  }
+})
+
+const jets = { left: {}, right: {} }
+function powerDisplays() {
+  for (const [side, jet] of Object.entries(jets)) {
+    const el = $('a-' + side)
+    const age = (round.env.tick - jet.tick) / HZ
+    const visible = age < 1.65 && !round.done
+    el.classList.toggle('fired', visible)
+    el.classList.toggle('latest', visible && jet.tick === round.lastPress && age < 0.42)
+    el.classList.toggle('full', jet.power === 1)
+    if (visible && jet.shown !== jet.tick) {
+      jet.shown = jet.tick
+      el.style.setProperty('--fill', jet.power * 100 + '%')
+      el.querySelector('strong').textContent = Math.round(100 * jet.power) + '%'
+      el.querySelector('span').textContent = jet.power === 1 ? 'Blast!' : 'Boost!'
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        el.animate(
+          [
+            { transform: 'scale(.87)' },
+            { transform: 'scale(1.06)', offset: 0.42 },
+            { transform: 'scale(1)' },
+          ],
+          { duration: 270, easing: 'ease-out' },
+        )
+    }
+  }
+}
+
+function begin(spec, n, actor, tier, onAir = false) {
   round = makeRound(actor.net, spec)
   const { env } = round
   resetCheers()
+  scores.begin(tier, onAir)
+  jets.left = {}
+  jets.right = {}
   $('arena').toggleAttribute('data-boss', spec.type === 'Boss')
   sequence = n
   elapsed = lastCount = 0
@@ -202,9 +265,9 @@ function begin(spec, n, actor) {
   render(0)
 }
 
-function next(spec) {
+function next(spec, tier) {
   const picked = spec ?? director(['Viewer', 'Boss'].includes(round?.spec.type) ? null : round)
-  begin(picked, sequence + 1, player)
+  begin(picked, sequence + 1, player, tier)
 }
 
 function reward(visible = false) {
@@ -254,12 +317,7 @@ function render(dt) {
   write('a-presses', round.presses + (round.presses === 1 ? ' press' : ' presses'))
   const dots = $('ring-strip').children
   for (let i = 0; i < dots.length; i++) dots[i].classList.toggle('landed', i < env.count)
-  for (const side of ['left', 'right']) {
-    const el = $('a-' + side)
-    const on = !round.done && round.action === side && env.tick - round.lastPress < HZ * 0.25
-    if (el.classList.toggle('active', on)) el.style.setProperty('--jet', 100 * round.power + '%')
-    else el.style.removeProperty('--jet')
-  }
+  powerDisplays()
   if (round.done && $('arena-result').hidden) {
     const message = document.createElement('small')
     message.textContent = env.won
@@ -268,6 +326,17 @@ function render(dt) {
     $('arena-result').classList.toggle('win', env.won)
     $('arena-result').replaceChildren(env.won ? 'Tank cleared! +5' : 'Time’s up', message)
     if (!shared) {
+      scores.finished(
+        {
+          won: env.won,
+          reward: round.reward,
+          seconds: env.tick / HZ,
+          presses: round.presses,
+          landed: env.count,
+          rings: env.rings.length,
+        },
+        env.tick / HZ,
+      )
       localResults = [
         ...localResults.slice(-19),
         { round: sequence, type: round.spec.type, won: env.won, reward: round.reward },
@@ -302,6 +371,9 @@ function frame(now) {
   while (!round.done && round.env.tick < target) {
     const previous = round.decisions
     round.step()
+    if (round.lastPress === round.env.tick - 1) {
+      jets[round.action] = { tick: round.lastPress, power: round.power }
+    }
     if (round.decisions !== previous) {
       rewardSeries.push(round.reward)
       if (rewardSeries.length > 31) rewardSeries.shift()
@@ -309,6 +381,10 @@ function frame(now) {
     }
     if (round.env.tick % 30 === 0 && performance.now() > budget) break
   }
+  // Never show a fast-forward sequence when joining a match in progress.
+  const joining = !round.done && target - round.env.tick > HZ / 4
+  $('arena').toggleAttribute('data-joining', joining)
+  if (joining) return
   render(dt)
   if (round.done && elapsed - round.env.tick / HZ > 3) {
     if (!shared) next()
@@ -375,11 +451,12 @@ async function update() {
             : ep === player.episode
               ? player
               : await loadPlayer('channel.bin?episode=' + ep, ep)
-        begin(channel.spec, channel.round, actor)
+        begin(channel.spec, channel.round, actor, channel.tier, true)
         player = actor
         startedAt = channel.startedAt
       }
       shared = true
+      scores.sync(channel)
       showResults(channel.recent ?? [])
       feed('On air')
     } else {

@@ -91,8 +91,7 @@ test('the director replays a varied sequence of playable configurations', () => 
   const replay = makeDirector(18)
   const families = new Set(),
     counts = new Set(),
-    types = new Set(),
-    modes = new Set()
+    types = new Set()
   let previous
   for (let i = 0; i < 180; i++) {
     const spec = next(previous)
@@ -109,13 +108,12 @@ test('the director replays a varied sequence of playable configurations', () => 
     }
     counts.add(spec.pegs)
     types.add(spec.type)
-    modes.add(spec.variable)
+    assert.equal(spec.variable, true)
     previous = { done: true, env }
   }
   assert.deepEqual(families, new Set(shapes))
   assert.deepEqual(counts, new Set([1, 2, 3, 4, 5]))
   assert.deepEqual(types, new Set(['Classic', 'Shuffle', 'Challenge']))
-  assert.equal(modes.size, 2)
 })
 
 test('only challenges favor features associated with losses', () => {

@@ -8,6 +8,7 @@ import { makeBoss, makeDirector, makeRound } from '../docs/arena-engine.js'
 import { loadActor } from '../docs/delayed.js'
 import { HZ } from '../docs/physics.js'
 import { challengeConfig } from '../docs/challenge.js'
+import { emptyTally, tiers, validTally } from '../docs/tiers.js?v=11'
 
 const design = { seed: 1, family: 'Dome', pegs: 2, rings: 3, tilt: -8 }
 const epoch = 1_800_000_000_000
@@ -62,6 +63,8 @@ test('one shared clock follows actual wins, timeouts and the three-second interm
   const { start, advance } = await fixture(t)
   const getNow = start()
   assert.equal(getNow, startChannel())
+  const first = getNow()
+  assert(tiers.some((t) => t.id === first.tier))
   assert.deepEqual(getNow(), {
     round: 1,
     spec: makeDirector(0)(),
@@ -69,10 +72,13 @@ test('one shared clock follows actual wins, timeouts and the three-second interm
     serverTime: epoch,
     episode: 0,
     recent: [],
+    tier: first.tier,
+    tally: emptyTally(),
   })
   assert.equal(channelActor(0), null)
   const model = loadActor(new Float32Array((await readFile('docs/ppo.bin')).buffer))
   for (let i = 1; i <= 2; i++) {
+    const { tier, tally } = getNow()
     const spec = JSON.parse(JSON.stringify(getNow().spec))
     const replay = makeRound(model, spec)
     while (!replay.done) replay.step()
@@ -83,6 +89,7 @@ test('one shared clock follows actual wins, timeouts and the three-second interm
     assert.equal(recent.length, i)
     assert.deepEqual(recent.at(-1), {
       round: i,
+      tier,
       won: replay.env.won,
       presses: replay.presses,
       reward: replay.reward,
@@ -91,6 +98,16 @@ test('one shared clock follows actual wins, timeouts and the three-second interm
       landed: replay.env.count,
       rings: replay.env.rings.length,
     })
+    const before = tally[tier]
+    assert.deepEqual(getNow().tally[tier], {
+      games: before.games + 1,
+      wins: before.wins + Number(replay.env.won),
+      reward: before.reward + replay.reward,
+      seconds: before.seconds + replay.env.tick / HZ,
+      presses: before.presses + replay.presses,
+      landed: before.landed + replay.env.count,
+      rings: before.rings + replay.env.rings.length,
+    })
     await advance(2999)
     assert.equal(getNow().round, i)
     assert.equal(getNow().serverTime, end + 2999)
@@ -98,7 +115,12 @@ test('one shared clock follows actual wins, timeouts and the three-second interm
     assert.equal(getNow().round, i + 1)
     assert.equal(getNow().startedAt, end + 3000)
     assert.equal(getNow().recent.length, i)
+    assert.equal(
+      Object.values(getNow().tally).reduce((n, r) => n + r.games, 0),
+      i,
+    )
   }
+  assert.deepEqual(first.tally, emptyTally())
 })
 
 test('viewers alternate with director rounds and survive restart without repeats', async (t) => {
@@ -140,7 +162,12 @@ test('boss requests share the viewer queue and history contains only 20 result s
   await advance(48000)
   assert.equal(getNow().spec.title, 'Viewer #9')
   while (getNow().round < 23) await advance(48000)
-  const { recent } = getNow()
+  const { recent, tally } = getNow()
+  assert(validTally(tally))
+  assert.equal(
+    Object.values(tally).reduce((n, r) => n + r.games, 0),
+    22,
+  )
   assert.deepEqual(
     recent.map((r) => r.round),
     Array.from({ length: 20 }, (_, i) => i + 3),
@@ -149,10 +176,63 @@ test('boss requests share the viewer queue and history contains only 20 result s
   for (const row of recent) {
     assert.equal(
       Object.keys(row).sort().join(','),
-      'landed,presses,reward,rings,round,seconds,type,won',
+      'landed,presses,reward,rings,round,seconds,tier,type,won',
     )
     assert(Number.isFinite(row.reward))
+    assert(tally[row.tier].games > 0)
   }
+})
+
+test('a requested tier changes only the boss tier and tally, with all totals restored on restart', async (t) => {
+  const seed = 127
+  const play = async (design) => {
+    const { start, advance, save, directory } = await fixture(t)
+    await save('challenges.json', [{ id: 8, design }])
+    const getNow = start()
+    await advance(48000)
+    const boss = getNow()
+    await advance(48000)
+    const next = getNow()
+    assert.equal(next.recent[1].tier, boss.tier)
+    assert.equal(next.recent[1].type, 'Boss')
+    assert.deepEqual(JSON.parse(await readFile(join(directory, 'arena-tally.json'))), next.tally)
+    getNow.stop()
+    const resumed = start()
+    assert.deepEqual(resumed().tally, next.tally)
+    assert.deepEqual(resumed().recent, [])
+    resumed.stop()
+    return { boss, next }
+  }
+  const natural = await play({ kind: 'boss', seed })
+  const special = await play({ kind: 'tier', tier: 'monkey', seed })
+  assert.equal(special.boss.tier, 'monkey')
+  assert.notEqual(natural.boss.tier, special.boss.tier)
+  assert.deepEqual(special.boss.spec, natural.boss.spec)
+  assert.deepEqual(special.next.spec, natural.next.spec)
+  assert.equal(special.next.tier, natural.next.tier)
+  assert.equal(special.next.tally.plastic.games, 1)
+  assert.equal(special.next.tally.monkey.games, 1)
+  assert.equal(special.next.tally.monkey.reward, natural.next.recent[1].reward)
+})
+
+test('an externally corrupted tally survives new results and restarts untouched', async (t) => {
+  const { start, advance, save, directory } = await fixture(t)
+  const read = start()
+  await advance(48000)
+  const broken = emptyTally()
+  broken.plastic.wins = 100
+  await save('arena-tally.json', broken)
+  await advance(48000)
+  assert.equal(
+    Object.values(read().tally).reduce((n, row) => n + row.games, 0),
+    2,
+  )
+  read.stop()
+  const resumed = start()
+  assert.deepEqual(resumed().tally, emptyTally())
+  await advance(48000)
+  assert.equal(resumed().recent.length, 1)
+  assert.deepEqual(JSON.parse(await readFile(join(directory, 'arena-tally.json'))), broken)
 })
 
 test('the actor stays pinned across promotions and never serves a malformed model', async (t) => {

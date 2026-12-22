@@ -72,6 +72,20 @@ try {
   assert.equal(await second.evaluate(() => document.body.scrollHeight), 720)
   assert.equal(await second.locator('#arena-water').evaluate((el) => el.width), 480)
   assert.equal(await second.isVisible('#bar'), false)
+  assert.equal(await second.locator('#tier-list button').count(), 8)
+  for (const [width, height] of [
+    [720, 1280],
+    [1080, 1920],
+    [1920, 1080],
+    [1280, 720],
+  ]) {
+    await second.setViewportSize({ width, height })
+    const [w, h] = await second.evaluate(() => [
+      document.body.scrollWidth,
+      document.body.scrollHeight,
+    ])
+    assert(w <= width && h <= height, 'Broadcast must fit ' + width + '×' + height)
+  }
   const sync = async (page) =>
     page.evaluate(() =>
       ['arena-number', 'arena-name', 'arena-time', 'a-reward', 'a-version'].map(
@@ -97,6 +111,20 @@ try {
   assert.equal(await preview.locator('#arena').getAttribute('data-boss'), '')
   assert.ok((await preview.getAttribute('#line-seconds', 'd')).includes('L'))
   assert.ok((await preview.getAttribute('#line-presses', 'd')).includes('L'))
+  assert.match(await preview.textContent('#a-mode'), /Variable/)
+  assert.equal(await preview.locator('#tier-list button').count(), 8)
+  await preview.click('#tier-list [data-tier=monkey]')
+  assert.equal(await preview.textContent('#tier-odds'), '0.2% natural chance')
+  assert.equal(await preview.isDisabled('#tier-go'), true)
+  await preview.click('#tier-close')
+  await preview.click('#tier-list [data-tier=gold]')
+  await preview.click('#tier-go')
+  assert.equal(await preview.getAttribute('#arena', 'data-tier'), 'gold')
+  assert.equal(await preview.textContent('#ticket-total'), '0 tickets')
+  await preview.waitForFunction(() =>
+    document.querySelector('.jet-power.fired strong')?.textContent.endsWith('%'),
+  )
+  assert.match(await preview.textContent('.jet-power.fired strong'), /70%|100%/)
   await preview.close()
   for (const page of [first, second])
     await page.waitForFunction(
@@ -126,6 +154,16 @@ try {
   )
   const list = await (await first.request.get(base + 'challenges?after=1')).json()
   assert.equal(list.items[0].design.kind, 'boss')
+  await first.waitForTimeout(10200)
+  await first.click('#tier-list [data-tier=gold]')
+  await first.click('#tier-go')
+  await first.waitForFunction(() =>
+    document.querySelector('#tier-status').textContent.includes('Gold boss #3'),
+  )
+  assert.equal(
+    (await (await first.request.get(base + 'challenges?after=2')).json()).items[0].design.tier,
+    'gold',
+  )
   assert.deepEqual(errors, [])
   console.log('Arena browser checks passed')
 } finally {

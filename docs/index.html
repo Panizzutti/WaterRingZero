@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="portal.css?v=9">
 <link rel="stylesheet" href="camera.css?v=9">
-<link rel="stylesheet" href="arena.css?v=10">
+<link rel="stylesheet" href="arena.css?v=11">
+<link rel="stylesheet" href="tiers.css?v=11">
 <link rel="preload" as="image" href="assets/poolside.jpg" media="(min-width:861px) and (min-height:501px)">
 </head>
 <body id="top">
@@ -168,7 +169,8 @@
   <div class="stage-grid">
     <div class="rink">
       <div class="rink-head">
-        <div><div class="stat-label" id="arena-number">Round 01</div><h3 id="arena-name">Six Ring Lagoon</h3></div>
+        <svg id="tier-mark" class="tier-art" viewBox="0 0 64 64" aria-hidden="true"><use href="assets/tiers.svg#plastic"/></svg>
+        <div><div class="stat-label"><span id="arena-number">Round 01</span> <span id="tier-on-air"></span></div><h3 id="arena-name">Six Ring Lagoon</h3></div>
         <div id="arena-clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8"/><path d="M12 6V3m-2-1h4m4 5 1-1m-7 4v4l3 2"/></svg><span id="arena-time">45.0</span></div>
       </div>
       <div class="arena-center">
@@ -176,9 +178,9 @@
         <div id="arena-result" hidden></div>
       </div>
       <div class="arena-pumps">
-        <div id="a-left"><svg viewBox="0 0 48 48"><use href="#arrow"/></svg> Left</div>
+        <div id="a-left" class="jet-power"><strong></strong><span></span><i></i></div>
         <div class="arena-rings"><span id="a-landed">0 / 6</span> rings <div id="ring-strip"></div></div>
-        <div id="a-right">Right <svg viewBox="0 0 48 48"><use href="#arrow"/></svg></div>
+        <div id="a-right" class="jet-power"><strong></strong><span></span><i></i></div>
       </div>
     </div>
     <div class="stats">
@@ -218,6 +220,11 @@
       </div>
     </div>
   </div>
+  <div class="tier-board">
+    <div class="tier-summary"><b id="tier-current">Tank tiers</b><span id="tier-summary"></span><span id="ticket-total" hidden></span></div>
+    <div id="tier-hint">Pick a tier to see its record or request a boss.</div>
+    <div id="tier-list" aria-label="Completed games by tier"></div>
+  </div>
   <div class="studio-base">
     <div class="model-id"><svg viewBox="0 0 24 24"><use href="#bot"/></svg><span id="a-version">PPO player</span><span id="a-mode"></span></div>
     <div id="arena-form" hidden><span id="form-label"></span><div id="form-plot" role="img"></div></div>
@@ -229,7 +236,8 @@
   <div id="request-message" role="status"></div>
   <div class="studio-info">
     <details><summary>How to read the scores</summary>
-      <p>The white clock counts down from 45 seconds. Each button lights up when the player presses it. The AI sees an estimated 60 ms camera delay and waits another 60 ms for the motor.</p>
+      <p>Each tank gets 45 seconds at normal speed. The power meter on the side that fired shows the latest stroke. The AI can wait or choose 70% or 100% power on either side. The simulator allows 60 ms for the camera and another 60 ms for the motor.</p>
+      <p>Tap a tier to see its odds, totals and average scores. The count includes completed rounds, including requested bosses. Tiers change the artwork. A tier request also asks for a tough boss layout. Start with five free tickets and earn one for each round you watch for at least five seconds through the finish. Tickets have no cash value.</p>
       <p>Round reward resets with each tank. Landing a ring earns a share of two points. Losing it gives those points back. A press costs 0.025 points and time costs up to 0.04 per decision while rings remain. Landing them all earns a five-point bonus.</p>
       <p>The green line shows the win rate on the same validation games throughout PPO training. The dashed line marks the starting policy. The trainer picks a player using wins, speed and press count. A change of a few wins can be noise.</p>
       <p>The two small charts track average seconds and presses per game across up to eight recent checks. Both include timeouts. The colored bars show reward in the last 20 completed arena rounds. Taller bars above zero mean higher reward. Each gold bar marks a win.</p>
@@ -242,6 +250,18 @@
       <a href="#camera">See the camera experiment ↓</a>
     </details>
   </div>
+  <dialog id="tier-dialog" aria-labelledby="selected-name">
+    <button id="tier-close" aria-label="Close tier details">×</button>
+    <div class="tier-banner">
+      <svg class="tier-art" viewBox="0 0 64 64" aria-hidden="true"><use id="selected-icon" href="assets/tiers.svg#plastic"/></svg>
+      <h2 id="selected-name"></h2>
+      <div id="tier-odds"></div>
+    </div>
+    <div id="tier-figures"></div>
+    <p id="ticket-info"></p>
+    <button id="tier-go"></button>
+    <div role="status" id="tier-status"></div>
+  </dialog>
   <dialog id="design" aria-labelledby="design-title">
     <button id="design-close" aria-label="Close challenge builder">×</button>
     <h2 id="design-title">Build a challenge</h2>
@@ -405,5 +425,5 @@
 </section>
 </div>
 <div class="end"><a href="#top">↑ Back to the top</a><a href="https://github.com/Panizzutti/WaterRingZero">GitHub ↗</a></div>
-<script type="module" src="portal.js?v=10"></script>
+<script type="module" src="portal.js?v=11"></script>
 </body></html>

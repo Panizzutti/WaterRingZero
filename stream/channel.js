@@ -1,11 +1,12 @@
 import { constants, readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { makeBoss, makeDirector, makeRound } from '../docs/arena-engine.js'
 import { challengeConfig } from '../docs/challenge.js'
 import { loadActor } from '../docs/delayed.js'
-import { HZ } from '../docs/physics.js'
+import { HZ, random } from '../docs/physics.js'
+import { emptyTally, pickTier, tallyResult, tiers, validTally } from '../docs/tiers.js?v=11'
 import { readQueue } from './queue.js'
 import { readActor, readTelemetry } from './telemetry.js'
 
@@ -35,6 +36,60 @@ async function selectedActor(run, fallback) {
   return fallback
 }
 
+async function saveJson(file, data) {
+  const text = JSON.stringify(data)
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file + '.tmp', text, {
+    flag: constants.O_CREAT | constants.O_TRUNC | constants.O_WRONLY | constants.O_NOFOLLOW,
+    mode: 0o600,
+  })
+  await rename(file + '.tmp', file)
+  return text
+}
+
+function tallyText(file) {
+  try {
+    return readFileSync(file, { flag: constants.O_RDONLY | constants.O_NOFOLLOW, encoding: 'utf8' })
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
+function openTally(directory) {
+  const file = join(directory, 'arena-tally.json')
+  let totals = emptyTally()
+  let saved
+  try {
+    const text = tallyText(file)
+    if (text !== null) {
+      const restored = JSON.parse(text)
+      if (!validTally(restored)) throw Error('Invalid arena tally')
+      totals = restored
+    }
+    saved = text
+  } catch {
+    // Keep an unreadable tally intact and count this session in memory.
+  }
+  return {
+    get totals() {
+      return totals
+    },
+    async record(result) {
+      totals = structuredClone(totals)
+      tallyResult(totals, result.tier, result)
+      if (saved === undefined) return
+      try {
+        // Never replace a file changed externally while the server was live.
+        if (tallyText(file) !== saved) return
+        saved = await saveJson(file, totals)
+      } catch {
+        // A later successful save includes games from the outage.
+      }
+    },
+  }
+}
+
 async function cursor(file) {
   try {
     const id = JSON.parse(await readFile(file, { flag: constants.O_RDONLY | constants.O_NOFOLLOW }))
@@ -47,7 +102,7 @@ async function cursor(file) {
 }
 
 function submittedSpec(id, design) {
-  if (design.kind === 'boss') {
+  if (design.kind === 'boss' || design.kind === 'tier') {
     const spec = makeBoss(design.seed)
     return { ...spec, title: spec.title + ' #' + id }
   }
@@ -70,6 +125,8 @@ async function viewerRound(model, directory, queue) {
     const { items } = await queue(after)
     for (const { id, design } of items) {
       if (!Number.isSafeInteger(id) || id <= after) continue
+      const requestedTier = design.kind === 'tier' ? design.tier : null
+      if (design.kind === 'tier' && !tiers.some((t) => t.id === requestedTier)) continue
       let game
       try {
         game = makeRound(model, submittedSpec(id, design))
@@ -79,13 +136,8 @@ async function viewerRound(model, directory, queue) {
       }
       // Commit the ID before publishing. A reboot during playback won't put
       // this viewer back at the front of the queue.
-      await mkdir(directory, { recursive: true })
-      await writeFile(file + '.tmp', JSON.stringify(id), {
-        flag: constants.O_CREAT | constants.O_TRUNC | constants.O_WRONLY | constants.O_NOFOLLOW,
-        mode: 0o600,
-      })
-      await rename(file + '.tmp', file)
-      return game
+      await saveJson(file, id)
+      return { game, requestedTier }
     }
   } catch {
     // Never replay the queue from zero on a corrupt or unwritable cursor.
@@ -96,7 +148,7 @@ async function viewerRound(model, directory, queue) {
 // One simulation per server, independent of the number of connected clients.
 // The first round is available synchronously using the bundled checkpoint.
 export function startChannel({
-  directory = local,
+  directory = process.env.WRZ_DATA_DIR || local,
   run,
   queue = readQueue,
   now = Date.now,
@@ -105,9 +157,15 @@ export function startChannel({
 } = {}) {
   if (channel) return channel
   const next = makeDirector(seed)
+  const tally = openTally(directory)
+  // Draw from a separate stream every round, including requested tiers. A
+  // request changes neither the next draw nor the director's physics seeds.
+  const rolls = random(seed ^ 0x74696572)
+  const drawTier = () => pickTier(Math.floor(rolls() * 2 ** 32))
   const fallback = actor(0, readFileSync(new URL('../docs/ppo.bin', import.meta.url)))
   let game = makeRound(fallback.model, next())
   let round = 1,
+    tier = drawTier(),
     startedAt = now(),
     recent = [],
     previousDirector,
@@ -115,7 +173,16 @@ export function startChannel({
   pinned = fallback
 
   function getNow() {
-    return { round, spec: game.spec, startedAt, serverTime: now(), episode: pinned.episode, recent }
+    return {
+      round,
+      spec: game.spec,
+      startedAt,
+      serverTime: now(),
+      episode: pinned.episode,
+      recent,
+      tier,
+      tally: tally.totals,
+    }
   }
   getNow.stop = () => {
     if (channel !== getNow) return
@@ -134,21 +201,22 @@ export function startChannel({
     if (game.done) {
       if (recent.at(-1)?.round !== round) {
         const { env, spec, presses, reward } = game
-        recent = [
-          ...recent.slice(-19),
-          {
-            round,
-            won: env.won,
-            presses,
-            reward,
-            seconds: env.tick / HZ,
-            type: spec.type,
-            landed: env.count,
-            rings: env.rings.length,
-          },
-        ]
+        const result = {
+          round,
+          tier,
+          won: env.won,
+          presses,
+          reward,
+          seconds: env.tick / HZ,
+          type: spec.type,
+          landed: env.count,
+          rings: env.rings.length,
+        }
+        recent = [...recent.slice(-19), result]
+        await tally.record(result)
+        if (channel !== getNow) return
       }
-      wait = Math.ceil((game.env.tick * 1000) / HZ) + 3000 - elapsed
+      wait = startedAt + Math.ceil((game.env.tick * 1000) / HZ) + 3000 - now()
       if (wait <= 0) {
         const selected = await selectedActor(run, fallback)
         if (channel !== getNow) return
@@ -158,7 +226,9 @@ export function startChannel({
           upcoming = await viewerRound(selected.model, directory, queue)
         }
         if (channel !== getNow) return
-        game = upcoming ?? makeRound(selected.model, next(previousDirector))
+        game = upcoming?.game ?? makeRound(selected.model, next(previousDirector))
+        const rolled = drawTier()
+        tier = upcoming?.requestedTier ?? rolled
         pinned = selected
         round++
         startedAt = now()

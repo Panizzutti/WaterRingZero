@@ -210,37 +210,6 @@ html:not(.broadcast) #channel-footer,
     inset 0 0 1.4cqw #002e55ac;
   background: linear-gradient(140deg, #fff1, transparent 27%);
 }
-.arena-pumps > div {
-  gap: 0.56cqw;
-  font-size: 1.38cqw;
-}
-#a-left,
-#a-right {
-  justify-content: center;
-  position: relative;
-  isolation: isolate;
-  width: 10cqw;
-  height: 3.65cqw;
-  background: #061e38;
-  border: 1px solid #5a97af;
-  border-radius: 3cqw;
-  overflow: hidden;
-}
-#a-left:before,
-#a-right:before {
-  content: '';
-  position: absolute;
-  inset: auto 0 0;
-  height: var(--jet, 0);
-  background: var(--live);
-  z-index: -1;
-  transition: height 0.075s;
-}
-#arena .arena-pumps .active {
-  color: #04172b;
-  background: #ffb18e;
-  border-color: #ffc6b2;
-}
 .arena-pumps .arena-rings {
   display: block;
   text-align: center;
@@ -665,14 +634,6 @@ html:not(.broadcast) #channel-footer,
   }
   #arena-result small {
     font-size: 3.8cqw;
-  }
-  #a-left,
-  #a-right {
-    width: 22cqw;
-    height: 8cqw;
-    border-radius: 6cqw;
-    font-size: 3cqw;
-    gap: 1.4cqw;
   }
   #a-landed {
     font-size: 4cqw;

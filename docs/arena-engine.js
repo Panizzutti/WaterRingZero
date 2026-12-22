@@ -139,11 +139,10 @@ export function makeDirector(seed) {
     }
 
     const i = index++
-    const variable = i === 0 || rng() < 0.5
     if (i % 10 === 0) {
       return {
         seed: integer(2 ** 32),
-        variable,
+        variable: true,
         classic: true,
         family: 'Classic',
         pegs: 2,
@@ -167,7 +166,7 @@ export function makeDirector(seed) {
         high = score
         best = {
           seed,
-          variable,
+          variable: true,
           classic: false,
           family,
           pegs,

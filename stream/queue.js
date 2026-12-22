@@ -3,11 +3,14 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { challengeConfig } from '../docs/challenge.js'
+import { tiers } from '../docs/tiers.js'
+import { createTickets } from './tickets.js'
 
 const local = fileURLToPath(new URL('../.local/', import.meta.url))
 const limit = 32
 const maxBody = 512
 const cooldown = 10_000
+const costs = new Map(tiers.map(({ id, cost }) => [id, cost]))
 
 function httpsUrl(value) {
   if (!value) return null
@@ -33,16 +36,17 @@ function allowed(req, origin) {
 }
 
 function checked(design) {
-  if (design?.kind === 'boss') {
-    const { seed } = design
+  if (design?.kind === 'boss' || design?.kind === 'tier') {
+    const { kind, tier, seed } = design
     if (
-      Object.keys(design).length !== 2 ||
+      Object.keys(design).length !== (kind === 'tier' ? 3 : 2) ||
+      (kind === 'tier' && !costs.has(tier)) ||
       !Number.isInteger(seed) ||
       seed < 1 ||
       seed > 0xffffffff
     )
-      throw Error('Invalid boss challenge')
-    return { kind: 'boss', seed }
+      throw Error('Invalid challenge request')
+    return kind === 'tier' ? { kind, tier, seed } : { kind, seed }
   }
   challengeConfig(design)
   const { seed, family, pegs, rings, tilt } = design
@@ -68,6 +72,7 @@ async function restore(file) {
 export function createQueue({ directory = local, origin, support, now = Date.now } = {}) {
   const file = join(directory, 'challenges.json')
   const supportUrl = httpsUrl(support)
+  const { lookup, watchTickets } = createTickets(now, Boolean(httpsUrl(origin)))
   let history,
     writing = false,
     next = 0
@@ -115,7 +120,12 @@ export function createQueue({ directory = local, origin, support, now = Date.now
       return res.writeHead(400).end()
     }
 
-    // One writer, one global cooldown. No per-viewer identifiers are needed.
+    const session = design.kind === 'tier' ? lookup(req) : null
+    const cost = costs.get(design.tier)
+    if (design.kind === 'tier' && (!session || session.tickets < cost))
+      return reply(402, { tickets: session?.tickets ?? 0 })
+
+    // One writer, one global cooldown. Debit only after committing the design.
     const wait = next - now()
     if (writing || wait > 0)
       return res.writeHead(429, { 'Retry-After': writing ? 10 : Math.ceil(wait / 1000) }).end()
@@ -133,6 +143,10 @@ export function createQueue({ directory = local, origin, support, now = Date.now
       await rename(file + '.tmp', file)
       history = Promise.resolve(updated)
       next = now() + cooldown
+      if (session) {
+        session.tickets -= cost
+        return reply(201, { id, tickets: session.tickets })
+      }
       return reply(201, { id })
     } catch {
       return res.writeHead(503).end()
@@ -141,12 +155,12 @@ export function createQueue({ directory = local, origin, support, now = Date.now
     }
   }
 
-  return { handleQueue, readQueue }
+  return { handleQueue, readQueue, watchTickets }
 }
 
 export const funding = httpsUrl(process.env.WRZ_SUPPORT_URL)
 
-export const { handleQueue, readQueue } = createQueue({
+export const { handleQueue, readQueue, watchTickets } = createQueue({
   directory: process.env.WRZ_DATA_DIR,
   origin: process.env.WRZ_ORIGIN,
   support: funding,

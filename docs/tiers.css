@@ -1,0 +1,793 @@
+/* Each tier frames the same tank. The water and collisions never change. */
+[data-tier='plastic'] {
+  --metal: #5be6ff;
+  --case: #113e61;
+  --texture: radial-gradient(#85def53d 0.072cqw, transparent 0.095cqw) 0 0/1cqw 1cqw;
+}
+[data-tier='wood'] {
+  --metal: #efb16b;
+  --case: #613820;
+  --texture: repeating-radial-gradient(
+    ellipse 75% 4% at 20% 5%,
+    #f0a57522 0 0.24cqw,
+    #51200927 0.34cqw 0.65cqw
+  );
+}
+[data-tier='copper'] {
+  --metal: #ff9971;
+  --case: #62342f;
+  --texture: repeating-linear-gradient(45deg, #ffac810d 0 3px, #50231936 4px 8px);
+}
+[data-tier='silver'] {
+  --metal: #deecff;
+  --case: #34455e;
+  --texture: repeating-linear-gradient(
+    120deg,
+    #ffffff06 1cqw,
+    #94c0d722 4cqw,
+    #d4eaff33 7cqw,
+    #75889727 9cqw
+  );
+}
+[data-tier='gold'] {
+  --metal: #ffd75a;
+  --case: #694116;
+  --texture: repeating-linear-gradient(119deg, #ffb7041a 4cqw, #ffedaf3a 8cqw, #b5802430 13cqw);
+}
+[data-tier='diamond'] {
+  --metal: #8afcff;
+  --case: #115281;
+  --texture: repeating-conic-gradient(
+    from 25deg at 12% 35%,
+    #9ddbff13 0deg 7deg,
+    #5fb1ff2e 10deg 18deg,
+    #7efaffa0 19deg,
+    #2353b222 21deg 29deg
+  );
+}
+[data-tier='rainbow'] {
+  --metal: #fcadfa;
+  --case: #562990;
+  --texture: linear-gradient(
+    125deg,
+    #fe477293,
+    #fd954eaa,
+    #fff35073,
+    #47f4aa88,
+    #24d9ff9c,
+    #9062ffb3,
+    #ff61bd90
+  );
+}
+[data-tier='monkey'] {
+  --metal: #ffe766;
+  --case: #09614b;
+  --texture: repeating-conic-gradient(
+    from 30deg at 50% 50%,
+    #f8ff521c 0 8deg,
+    #76ffd333 9deg 13deg,
+    #0c47544a 14deg 22deg
+  );
+}
+#arena[data-tier] .rink,
+.tier-banner {
+  background:
+    linear-gradient(to bottom, #0410278a, transparent 30%, transparent 65%, #00102ec4),
+    var(--texture), var(--case);
+  border: 0.22cqw solid color-mix(in srgb, var(--metal) 52%, #0b3453);
+  box-shadow:
+    inset 0 0 0.6cqw #fff2,
+    inset 0 0 1.65cqw #041a29bc;
+}
+#arena:is([data-tier='gold'], [data-tier='rainbow'], [data-tier='diamond'], [data-tier='monkey'])
+  .rink {
+  border-color: var(--metal);
+  box-shadow:
+    0 0 1.1cqw color-mix(in srgb, var(--metal) 22%, transparent),
+    inset 0 0 1cqw #fff2;
+}
+#arena[data-tier='rainbow'] .rink {
+  background-size:
+    100% 100%,
+    240% 240%;
+  animation: prism 8s linear infinite alternate;
+}
+@keyframes prism {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 0,
+      100% 100%;
+  }
+}
+#arena[data-tier='monkey'] #tier-mark,
+#tier-dialog[data-tier='monkey'] .tier-art {
+  animation: spin-tier 2.8s linear infinite;
+  transform-origin: center;
+}
+@keyframes spin-tier {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.tier-art {
+  width: 3.85cqw;
+  height: 3.85cqw;
+  stroke: none;
+  fill: none;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0.18cqw 0.11cqw #0004);
+}
+.rink-head {
+  justify-content: start;
+  gap: 1cqw;
+  text-shadow: 0 0.13cqw 0.25cqw #011828cc;
+}
+#arena-clock {
+  margin-left: auto;
+}
+#tier-on-air {
+  color: var(--metal);
+  letter-spacing: 0.025em;
+}
+#arena-number {
+  color: #ebf9ff;
+}
+#arena[data-boss] #arena-number {
+  color: #ffbf78;
+}
+#arena[data-joining] .arena-center:after {
+  content: 'Joining round…';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--case);
+  border-radius: 1.75cqw;
+  font: 2.5cqw Sport;
+  text-transform: uppercase;
+  z-index: 3;
+}
+#arena[data-joining] .reward-line {
+  visibility: hidden;
+}
+
+/* The last pulse on each side stays readable across several decisions. */
+.arena-pumps .jet-power {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  gap: 0.65cqw;
+  padding: 0 0 0.4cqw;
+  width: 13.9cqw;
+  height: 3.6cqw;
+  color: var(--mint);
+  letter-spacing: 0;
+  text-shadow: 0 0.14cqw 0.18cqw #0006;
+}
+.jet-power strong {
+  font:
+    normal 2.45cqw/0.96 Sport,
+    sans-serif;
+}
+.jet-power span {
+  font:
+    normal 1.7cqw/1 Sport,
+    sans-serif;
+}
+.jet-power.full {
+  color: var(--sun);
+}
+.jet-power strong,
+.jet-power span {
+  transition: opacity 0.25s;
+  opacity: 0;
+}
+.jet-power.fired strong,
+.jet-power.fired span {
+  opacity: 0.78;
+}
+.jet-power.latest strong,
+.jet-power.latest span {
+  opacity: 1;
+  filter: drop-shadow(0 0 0.65cqw currentColor);
+}
+.jet-power i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.48cqw;
+  background: #03162a88;
+  border-radius: 1cqw;
+  overflow: hidden;
+  mask: repeating-linear-gradient(90deg, black 0 8.5%, transparent 8.5% 10%);
+}
+.jet-power i:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  width: 0;
+  transition: width 0.18s;
+}
+.jet-power.fired i:before {
+  width: var(--fill);
+}
+.jet-power:not(.fired):after {
+  content: 'READY';
+  position: absolute;
+  color: #c6e8ed;
+  letter-spacing: 0.1em;
+  font-size: 1.1cqw;
+}
+.tier-board {
+  margin-top: 1.1cqw;
+}
+.tier-summary,
+#ticket-total,
+#tier-list button {
+  display: flex;
+  align-items: center;
+}
+.tier-summary {
+  gap: 1.4cqw;
+  margin: 0 0.2cqw 0.8cqw;
+  font-size: 1.28cqw;
+}
+#tier-summary {
+  color: #bad6e6;
+}
+#tier-current {
+  color: var(--metal, var(--mint));
+}
+#ticket-total {
+  margin-left: auto;
+  gap: 0.55cqw;
+  color: var(--sun);
+}
+html:not(.broadcast) #ticket-total:before {
+  content: '';
+  width: 1.45cqw;
+  height: 0.94cqw;
+  background: linear-gradient(90deg, var(--sun) 66%, #634723 66% 75%, var(--sun) 75%);
+  border-radius: 0.2cqw;
+  transform: rotate(-15deg);
+}
+#tier-list {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.6cqw;
+}
+#tier-list button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.6cqw;
+  align-items: center;
+  justify-items: start;
+  padding: 0.68cqw 0.6cqw;
+  text-align: left;
+  background: #10304a;
+  border: 1px solid #ffffff22;
+  border-radius: 1.1cqw;
+  color: #e5f4ff;
+  line-height: 1;
+}
+#tier-list button:is([data-current], :enabled:hover) {
+  background: var(--case);
+  border-color: var(--metal);
+  color: var(--metal);
+}
+#tier-list button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#tier-list .tier-art {
+  width: 3.15cqw;
+  height: 3.15cqw;
+  grid-row: span 2;
+}
+#tier-list span {
+  font-size: 1.07cqw;
+}
+#tier-list button[data-tier='monkey'] span {
+  font-size: 0.92cqw;
+}
+#tier-list b {
+  font:
+    normal 1.8cqw/1 Sport,
+    sans-serif;
+  color: white;
+}
+#tier-dialog {
+  color: #f3fbff;
+  background: #07243d;
+  border: 1px solid #93d4ff5c;
+  width: min(92vw, 400px);
+  max-width: 96vw;
+  padding: 0 20px 20px;
+  font:
+    16px Barlow,
+    sans-serif;
+}
+#tier-close {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  background: #03162a8f;
+  width: 42px;
+  height: 42px;
+  z-index: 3;
+  border-radius: 50%;
+  font-size: 24px;
+}
+#tier-dialog .tier-banner {
+  margin: 0 -20px 19px;
+  padding: 20px;
+  text-shadow: 0 2px 6px #000b;
+  border: 0;
+}
+#tier-dialog .tier-art {
+  width: 90px;
+  height: 90px;
+  margin: 0 auto 5px;
+}
+#tier-dialog h2 {
+  font:
+    36px/1 Sport,
+    sans-serif;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+#tier-figures {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 5px;
+  color: #afd1e2;
+  font-size: 14px;
+}
+#tier-figures div {
+  display: grid;
+  gap: 3px;
+}
+#tier-figures b {
+  font:
+    26px/1 Sport,
+    sans-serif;
+  color: white;
+}
+#tier-figures div:last-child {
+  grid-column: span 3;
+}
+#ticket-info,
+#tier-status {
+  font: 500 14px/1.45 system-ui;
+  text-align: center;
+}
+#tier-go {
+  border-radius: 30px;
+  background: var(--metal);
+  color: #08203b;
+  width: 100%;
+  padding: 14px 6px;
+  font-size: 16px;
+}
+#tier-go:disabled {
+  background: #294961;
+  color: #c3dfec;
+  cursor: default;
+}
+#tier-status:not(:empty) {
+  padding-top: 12px;
+  color: var(--sun);
+}
+.broadcast .studio {
+  width: min(95vw, 136svh);
+}
+@media (max-width: 740px) and (orientation: portrait), (max-width: 490px) {
+  .rink-head {
+    gap: 1.55cqw;
+  }
+  .tier-art {
+    width: 9cqw;
+    height: 9cqw;
+  }
+  .rink-head .stat-label {
+    font-size: 2.42cqw;
+  }
+  .rink-head h3 {
+    font-size: 5.52cqw;
+  }
+  .arena-pumps .jet-power {
+    width: 27cqw;
+    height: 8.65cqw;
+    gap: 1.1cqw;
+    padding-bottom: 1.2cqw;
+  }
+  .jet-power strong {
+    font-size: 5.45cqw;
+  }
+  .jet-power span {
+    font-size: 3.9cqw;
+  }
+  .jet-power i {
+    height: 1.25cqw;
+  }
+  .jet-power:not(.fired):after {
+    font-size: 2.7cqw;
+  }
+  .tier-board {
+    margin-top: 4cqw;
+  }
+  .tier-summary {
+    flex-wrap: wrap;
+    font-size: 3.8cqw;
+    gap: 1.65cqw;
+    margin: 0 1cqw 2.6cqw;
+  }
+  #ticket-total {
+    gap: 1.3cqw;
+  }
+  html:not(.broadcast) #ticket-total:before {
+    width: 4cqw;
+    height: 2.8cqw;
+    border-radius: 0.5cqw;
+  }
+  #tier-summary {
+    flex-basis: 100%;
+    order: 3;
+    font-size: 3.23cqw;
+  }
+  #tier-list {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.5cqw;
+  }
+  #tier-list button {
+    padding: 2cqw 1cqw;
+    column-gap: 1cqw;
+    border-radius: 3cqw;
+  }
+  #tier-list .tier-art {
+    width: 7.5cqw;
+    height: 7.5cqw;
+  }
+  #tier-list span {
+    font-size: 2.8cqw;
+  }
+  #tier-list button[data-tier='monkey'] span {
+    font-size: 2.1cqw;
+  }
+  #tier-list b {
+    font-size: 4.7cqw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #arena .rink,
+  #tier-mark,
+  #tier-dialog .tier-art,
+  #tier-dialog #selected-icon {
+    animation: none !important;
+  }
+  .jet-power i:before,
+  .jet-power strong,
+  .jet-power span {
+    transition: none;
+  }
+}
+/* A portrait source gets a dedicated one-screen composition even at 1080px. */
+@media (orientation: portrait) {
+  .broadcast #arena {
+    padding: 0;
+  }
+  .broadcast .studio {
+    width: min(94vw, 45svh);
+    margin: auto;
+  }
+  .broadcast .studio-top {
+    margin: 0 0 2cqw;
+    position: relative;
+  }
+  .broadcast .studio-top h2 {
+    font-size: 6.25cqw;
+    gap: 1.55cqw;
+  }
+  .broadcast .studio-top h2 img {
+    width: 6.75cqw;
+    height: 6.75cqw;
+  }
+  .broadcast #feed-status {
+    position: static;
+    font-size: 2.55cqw;
+  }
+  .broadcast .stage-grid {
+    grid-template-columns: 100%;
+    gap: 2cqw;
+  }
+  .broadcast .rink {
+    padding: 2.7cqw 4cqw;
+    border-radius: 4cqw;
+  }
+  .broadcast .rink-head {
+    gap: 1.7cqw;
+  }
+  .broadcast .rink-head h3 {
+    font-size: 5.7cqw;
+  }
+  .broadcast #arena-clock {
+    font-size: 6.2cqw;
+    gap: 1cqw;
+  }
+  .broadcast #arena-clock svg {
+    font-size: 3.5cqw;
+  }
+  .broadcast .rink-head .stat-label {
+    font-size: 2.4cqw;
+  }
+  .broadcast .tier-art {
+    width: 8cqw;
+    height: 8cqw;
+  }
+  .broadcast .arena-center {
+    margin: 2cqw 0;
+  }
+  .broadcast .arena-glass {
+    width: 94%;
+  }
+  .broadcast #arena-tank {
+    border-radius: 3.5cqw;
+  }
+  .broadcast #arena-result {
+    font-size: 8cqw;
+    padding: 4cqw;
+    border-radius: 3cqw;
+  }
+  .broadcast #arena-result small {
+    font-size: 3.6cqw;
+  }
+  .broadcast .hit-number {
+    font-size: 6cqw;
+  }
+  .broadcast #splash i {
+    width: 1.2cqw;
+    height: 1.2cqw;
+  }
+  .broadcast .arena-pumps .jet-power {
+    width: 28cqw;
+    height: 7.8cqw;
+    gap: 1cqw;
+    padding-bottom: 0.85cqw;
+  }
+  .broadcast .jet-power strong {
+    font-size: 5.55cqw;
+  }
+  .broadcast .jet-power span {
+    font-size: 3.8cqw;
+  }
+  .broadcast .jet-power i {
+    height: 1.05cqw;
+  }
+  .broadcast .jet-power:not(.fired):after {
+    font-size: 2.7cqw;
+  }
+  .broadcast #a-landed {
+    font-size: 3.65cqw;
+  }
+  .broadcast .arena-pumps .arena-rings {
+    font-size: 2.5cqw;
+  }
+  .broadcast #ring-strip {
+    margin-top: 0.65cqw;
+    gap: 0.7cqw;
+  }
+  .broadcast #ring-strip span {
+    width: 2.25cqw;
+    height: 1.6cqw;
+    border-width: 0.54cqw;
+  }
+  .broadcast .stats {
+    gap: 2cqw;
+  }
+  .broadcast .learning-board,
+  .broadcast .reward-board {
+    border-radius: 3.65cqw;
+    padding: 2.6cqw 4cqw;
+  }
+  .broadcast .stat-line h3 {
+    font-size: 5.1cqw;
+  }
+  .broadcast .reward-board {
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: 36% 61%;
+    align-items: center;
+  }
+  .broadcast .reward-board .stat-line {
+    flex-direction: column;
+    align-items: start;
+    gap: 1.3cqw;
+  }
+  .broadcast #a-presses {
+    font-size: 3cqw;
+  }
+  .broadcast .reward-line {
+    margin: 0;
+    gap: 2cqw;
+  }
+  .broadcast #a-reward {
+    font-size: 9cqw;
+  }
+  .broadcast .spark svg {
+    height: 8cqw;
+  }
+  .broadcast .commentary {
+    grid-column: span 2;
+    font-size: 3.1cqw;
+    margin-top: 1.3cqw;
+  }
+  .broadcast .bonus {
+    font-size: 2.45cqw;
+  }
+  .broadcast .learning-board {
+    display: grid;
+    grid-template-columns: 46% 52%;
+    gap: 1.45cqw 2%;
+  }
+  .broadcast .learning-board .stat-line {
+    grid-column: span 2;
+  }
+  .broadcast #training-state {
+    padding: 0.6cqw 1.5cqw;
+    font-size: 2.35cqw;
+    border-radius: 1.2cqw;
+  }
+  .broadcast .learning-head {
+    display: flex;
+    align-items: start;
+    gap: 1.75cqw;
+    flex-direction: column;
+    margin: 0;
+    grid-row: span 2;
+  }
+  .broadcast .learning-head .stat-label {
+    font-size: 2.35cqw;
+  }
+  .broadcast .stat-value {
+    font-size: 6.8cqw;
+    gap: 2.4cqw;
+  }
+  .broadcast #a-gain {
+    font-size: 3cqw;
+  }
+  .broadcast #learning-plot {
+    margin: 0 1.2cqw 0 7cqw;
+  }
+  .broadcast #learning-plot svg {
+    height: 16cqw;
+  }
+  .broadcast #curve-high,
+  .broadcast #curve-low {
+    font-size: 2.2cqw;
+    left: -7cqw;
+  }
+  .broadcast #curve-dot {
+    width: 1.55cqw;
+    height: 1.55cqw;
+  }
+  .broadcast .arena-legend {
+    font-size: 2.7cqw;
+    padding: 0;
+  }
+  .broadcast .arena-legend span {
+    gap: 0.8cqw;
+  }
+  .broadcast .arena-legend span:before {
+    width: 3.1cqw;
+    border-top-width: 0.4cqw;
+  }
+  .broadcast #arena-caption {
+    grid-column: span 2;
+    font-size: 2.6cqw;
+    margin: 0;
+    padding: 1.1cqw 0 0;
+  }
+  .broadcast .mini-stats {
+    grid-column: span 2;
+    font-size: 2.7cqw;
+    gap: 5cqw;
+    margin: 0;
+  }
+  .broadcast .mini-stats strong {
+    font-size: 4cqw;
+  }
+  .broadcast .mini-stats svg {
+    height: 5.5cqw;
+    width: 20cqw;
+  }
+  .broadcast .tier-board {
+    margin-top: 2cqw;
+  }
+  .broadcast .tier-summary {
+    gap: 1cqw;
+    font-size: 2.62cqw;
+    justify-content: space-between;
+    margin: 0 0 1.5cqw;
+  }
+  .broadcast #tier-summary {
+    font-size: 2.46cqw;
+    flex-basis: auto;
+    order: 0;
+  }
+  .broadcast #ticket-total {
+    margin: 0;
+  }
+  .broadcast #tier-list {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1.1cqw;
+  }
+  .broadcast #tier-list button {
+    padding: 1cqw 1.25cqw;
+    column-gap: 1.2cqw;
+    border-radius: 2cqw;
+  }
+  .broadcast #tier-list .tier-art {
+    width: 7.2cqw;
+    height: 7.2cqw;
+  }
+  .broadcast #tier-list span {
+    font-size: 2.6cqw;
+  }
+  .broadcast #tier-list button[data-tier='monkey'] span {
+    font-size: 2.05cqw;
+  }
+  .broadcast #tier-list b {
+    font-size: 3.5cqw;
+  }
+  .broadcast .studio-base {
+    margin: 1.7cqw 1cqw 0;
+    padding: 0;
+    flex-direction: row;
+    gap: 1cqw;
+    font-size: 2.55cqw;
+  }
+  .broadcast .model-id {
+    gap: 1cqw;
+  }
+  .broadcast #a-mode {
+    padding-left: 1cqw;
+  }
+  .broadcast #arena-form {
+    font-size: 2.55cqw;
+    gap: 1cqw;
+  }
+  .broadcast #form-plot {
+    gap: 0.4cqw;
+    height: 4cqw;
+  }
+  .broadcast #form-plot i {
+    width: 0.86cqw;
+  }
+  .broadcast #channel-footer {
+    display: none;
+  }
+}
+
+#tier-list button:enabled:hover {
+  transform: translateY(-2px);
+}
+#tier-hint {
+  margin: 0 0 0.76cqw;
+  color: var(--muted);
+  font: 500 14px system-ui;
+}
+.broadcast #tier-hint {
+  display: none;
+}
+@media (max-width: 740px) {
+  #tier-hint {
+    font-size: 13px;
+    margin: 0 1cqw 2.5cqw;
+  }
+}

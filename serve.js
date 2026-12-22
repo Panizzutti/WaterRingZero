@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
-import { handleQueue, funding } from './stream/queue.js'
+import { handleQueue, funding, watchTickets } from './stream/queue.js'
 import { handleTelemetry } from './stream/telemetry.js'
 
 const channel = process.env.WRZ_CHANNEL === '1' ? await import('./stream/channel.js') : null
@@ -26,9 +26,10 @@ const server = createServer(async (req, res) => {
       if (req.method !== 'GET') return res.writeHead(405, { Allow: 'GET' }).end()
       if (path === '/channel.json') {
         const data = current ? { enabled: true, ...current() } : { enabled: false }
+        const tickets = watchTickets(req, res, data)
         return res
           .writeHead(200, { 'Content-Type': 'application/json' })
-          .end(JSON.stringify({ ...data, supportUrl: funding }))
+          .end(JSON.stringify({ ...data, tickets, supportUrl: funding }))
       }
       const episode = url.searchParams.get('episode')
       if (!episode || !/^\d+$/.test(episode)) return res.writeHead(400).end()

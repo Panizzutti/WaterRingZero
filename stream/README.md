@@ -1,6 +1,6 @@
 # Run the WaterRingZero arena
 
-The [public preview](https://panizzutti.github.io/WaterRingZero/?v=10#arena) plays new rounds in each browser using saved training results. The server mode below runs one shared sequence with a public challenge queue. Video encoding is optional. The same Watch section works in both modes.
+The [public preview](https://panizzutti.github.io/WaterRingZero/?v=11#arena) plays new rounds in each browser using saved training results. The server mode below runs one shared sequence with a public challenge queue. Video encoding is optional. The same Watch section works in both modes.
 
 ## Start small
 
@@ -45,6 +45,29 @@ WRZ_SUPPORT_URL=https://example.org/your-fund
 - `POST /challenges` accepts a JSON design such as `{"seed":1,"family":"Dome","pegs":1,"rings":2,"tilt":0}` or `{"kind":"boss","seed":123}`. Each seed is a positive 32-bit unsigned integer. The server checks peg capacity and ring placement. The limit is 512 bytes and one accepted design per 10 seconds across all viewers. Success returns HTTP 201 and a numeric ID. A 429 response includes the wait in the `Retry-After` header.
 - `GET /challenges?after=0` returns the retained designs and optional support link. Reads leave the queue intact. The newest 32 submissions survive, so older entries can expire before appearing. The app stores public designs and IDs in `challenges.json` and saves the last accepted playback ID in `channel-cursor.json`. Set `WRZ_DATA_DIR` to move these from `.local`. Restarting clears the on-screen history and the generator’s estimates.
 
+## Tiers, records and free tickets
+
+The arena plays one real-time round at a time. Variable power is always on here. The player can wait or fire either pump at 70% or 100% strength. The most recent stroke on each side stays visible for up to 1.65 seconds. Late arrivals catch up off screen. Training runs independently at whatever speed the hardware supports.
+
+The frame around the water follows a separate random draw. The same physics and policy apply to all eight themes. A ticket request pairs the chosen artwork with a boss tank. Free boss requests and custom designs still receive a random theme.
+
+| Tier | Natural chance | Free tickets to request |
+| --- | ---: | ---: |
+| Plastic | 45% | 1 |
+| Wood | 26% | 2 |
+| Copper | 14% | 3 |
+| Silver | 8% | 4 |
+| Gold | 4% | 5 |
+| Diamond | 2% | 8 |
+| Rainbow | 0.8% | 12 |
+| Spinning Monkey | 0.2% | 20 |
+
+The tier strip counts completed exhibitions, including requested tanks. Tap a tier for games, win rate, wins, rings landed, average time, presses and reward. The active tier shows a compact summary in the broadcast. The shared server saves totals in `arena-tally.json` in the same directory as the queue. The static preview uses local browser storage. Neither set of numbers belongs to the trainer's validation set.
+
+When channel mode is enabled, `GET /channel.json` creates a random HttpOnly, SameSite=Strict session cookie and returns a ticket balance. Each session starts with five free tickets. Two polls at least five seconds apart during the same round and a confirmed finish earn one ticket. This is a lightweight participation estimate. The server keeps up to 4,096 sessions in memory. An idle day, eviction, clearing the cookie or a server restart can reset the balance. Tickets have no cash value. No purchase, account or payment credentials are involved.
+
+Use the same queue endpoint with `{"kind":"tier","tier":"gold","seed":123}` to request a themed boss. Unknown tiers and extra fields are rejected. The server checks the balance before accepting a request, deducts after saving it, and returns the new balance. All submissions share the same cooldown and 32-entry limit. Requests may expire before airing. Issuing more tickets or exchanging them for cash is outside this system.
+
 ## Connect a trainer
 
 The [trainer guide](../rl/long/README.md) explains how to start or resume training. Run it independently, with `--workers 1` on constrained hardware. Use `WRZ_RUN` on the arena server to point at a trusted, readable run directory. The default is `.local/million`. For a separate training host, mirror only the selected `best-N.bin` and `status.json` into that directory. Copy the actor first, then replace the status file atomically. Keep optimizer state, credentials and logs private. Checkpoints and metrics served by the arena are public to anyone who can reach the site.
@@ -60,5 +83,7 @@ Exhibition games and audience submissions never update PPO directly. The trainer
 ## Optional video stream
 
 In OBS add a Browser Source for [broadcast view](http://127.0.0.1:8174/?broadcast=1). When the arena runs on another machine, use its HTTPS origin instead of localhost. Start at 1280 × 720, 30 fps. Try 1920 × 1080 at 30 fps after checking dropped frames and CPU load. [Lightweight view](http://127.0.0.1:8174/?broadcast=1&lite=1) draws at up to 20 fps with a smaller tank buffer. Both advance physics at 180 Hz.
+
+For a vertical stream, choose **1080 × 1920** or **720 × 1280** in both the OBS canvas and the browser source. The same URL switches automatically between a stacked 9:16 layout and a two-column 16:9 layout. Adjust the browser source dimensions to match the canvas so neither side is cropped. The broadcast hides interactive controls. Direct viewers to the regular Watch section for requests.
 
 Append `&sound=1` for chimes, then interact with the source once if browser autoplay is blocked. Test a local recording and a reconnect before going live. Configure the stream destination and key inside OBS. Running the arena alone sends no video. For a video-only broadcast, the server can stay on loopback. Audience requests require the shared site to be reachable.
