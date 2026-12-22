@@ -37,11 +37,64 @@ try {
     console.log({ seconds, elapsed: (Date.now() - start) / 1000 })
     assert(seconds >= 1 && Math.abs(seconds + 0.5 - (Date.now() - start) / 1000) < 1)
     await p.locator('#reset').click()
+    const left = p.locator('#left')
+    const fixed = await left.boundingBox()
     await p.getByRole('button', { name: 'Variable' }).click()
+    const pad = await left.boundingBox()
+    assert(pad.height > 1.5 * fixed.height)
+    assert(await p.evaluate(() => document.body.scrollHeight <= innerHeight))
+    await p.screenshot({ path: '.local/variable' + width + '.png' })
+    const positions = () =>
+      p
+        .locator('.pump button')
+        .evaluateAll((nodes) => nodes.map((b) => parseFloat(b.style.getPropertyValue('--strike'))))
+    if (mobile) {
+      // Hold two real touch points past the refill time. Both strokes must
+      // already have fired before either finger moves or lifts.
+      const right = await p.locator('#right').boundingBox()
+      const touch = await p.context().newCDPSession(p)
+      const point = (r, y, id) => ({ x: r.x + r.width / 2, y: r.y + r.height * y, id })
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [point(pad, 0.1, 1), point(right, 0.9, 2)],
+      })
+      assert.deepEqual(await positions(), [14, 86])
+      await p.waitForTimeout(350)
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [point(pad, 0.9, 1), point(right, 0.1, 2)],
+      })
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      assert.deepEqual(await positions(), [14, 86])
+      await p.waitForTimeout(50)
+      assert.equal(await p.locator('.pump .down').count(), 0)
+      await p.touchscreen.tap(pad.x + pad.width / 2, pad.y + pad.height / 2)
+      assert(Math.abs((await positions())[0] - 50) < 2)
+      await touch.detach()
+    } else {
+      await p.mouse.move(pad.x + pad.width / 2, pad.y + pad.height * 0.1)
+      await p.mouse.down()
+      assert.equal((await positions())[0], 14)
+      await p.mouse.up()
+    }
     await p.keyboard.down('d')
+    assert(Math.abs((await positions())[1] - 50) < 0.01)
     await p.waitForTimeout(400)
     await p.keyboard.up('d')
+    const outline = () => p.locator('#tank').evaluate((el) => el.style.clipPath)
+    assert.equal(await outline(), '')
+    await p.locator('#shuffle').click()
+    const firstShape = await outline()
+    assert(firstShape.startsWith('polygon('))
+    await p.locator('#reset').click()
+    assert.notEqual(await outline(), firstShape)
+    await p.screenshot({ path: '.local/shuffled' + width + '.png' })
     await p.locator('#agent').click()
+    await p.waitForFunction(
+      () => document.querySelector('#hint').textContent.includes(' press'),
+      undefined,
+      { timeout: 10000 },
+    )
     const fps = await p.evaluate(
       () =>
         new Promise((resolve) => {
@@ -57,6 +110,9 @@ try {
     )
     console.log('fps', fps, 'time', await p.locator('time').textContent())
     await p.locator('#agent').click()
+    await p.locator('#classic').click()
+    assert.equal(await outline(), '')
+    assert.equal(await p.locator('#agent').getAttribute('aria-pressed'), 'false')
     assert.deepEqual(errors, [])
     await p.close()
   }

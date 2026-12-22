@@ -1,8 +1,7 @@
 import { create, random, press, step, orient, HZ, W, H } from './physics.js'
 import { renderer } from './render.js'
-import { controller, INTERVAL, observe } from './policy.js'
-import fixed from './fixed.js'
-import variable from './variable.js'
+import { shuffle } from './layout.js'
+import { nextDecision } from './planner.js'
 import { makeClock } from './clock.js'
 
 const $ = (s) => document.querySelector(s)
@@ -13,11 +12,17 @@ const audio = $('#sound'),
   dialog = $('dialog'),
   agent = $('#agent')
 const held = [null, null],
+  modifiers = new Set(),
   light = [0, 0]
 let env,
   clock,
   active,
   bot,
+  pending,
+  shuffled = false,
+  strokes = 0,
+  agentStart = 0,
+  lastStroke = -Infinity,
   assisted,
   mode = 0,
   ctx,
@@ -69,10 +74,12 @@ function best() {
   return n
 }
 function hint() {
+  $('main').classList.toggle('variable', mode === 1)
+  $('main').classList.toggle('shuffled', shuffled)
   $('#hint').textContent = bot
     ? 'Agent playing · Tap a pump to take over.'
     : mode
-      ? 'Hold to build power. Release to pump.'
+      ? 'Tap higher for a stronger jet, lower for a gentler one.'
       : 'Tap the pumps to land all six rings on the pegs.'
   agent.ariaPressed = String(!!bot)
   $('#agent span').textContent = bot ? 'Stop agent' : 'Watch agent'
@@ -89,7 +96,22 @@ function ui() {
   })
 }
 function reset() {
-  env = create(Math.random() * 2 ** 32)
+  stopAgent()
+  const seed = Math.floor(Math.random() * 2 ** 32)
+  env = create(seed, shuffled ? shuffle(Math.floor(Math.random() * 2 ** 32)) : {})
+  const glass = $('#tank')
+  const border = $('#seal')
+  const shape = env.layout?.points
+    .map(([x, y]) => (x / W) * 100 + '% ' + (100 - (y / H) * 100) + '%')
+    .join(',')
+  glass.style.clipPath = shape ? 'polygon(' + shape + ')' : ''
+  border.style.clipPath = glass.style.clipPath
+  $('.hud').style.setProperty(
+    '--inset',
+    shape ? Math.min(28, (env.layout.top / W) * 100) + '%' : '3cqw',
+  )
+  strokes = 0
+  lastStroke = -Infinity
   if (first) {
     // Paused display pose, released into the regular integrator on first input.
     const pose = [
@@ -109,7 +131,6 @@ function reset() {
   }
   clock = makeClock(tick)
   active = false
-  bot = null
   assisted = false
   clear()
   light.fill(0)
@@ -120,27 +141,61 @@ function reset() {
 function fire(i, power) {
   if (!press(env, i, power)) return
   active = true
+  lastStroke = performance.now()
+  strokes++
+  if (bot)
+    $('#hint').textContent =
+      strokes + (strokes === 1 ? ' press' : ' presses') + ' · Tap a pump to take over.'
   light[i] = env.tick + 16
+  if (mode) {
+    const position = 1 - (power - 0.35) / 0.65
+    buttons[i].style.setProperty('--strike', 14 + 72 * position + '%')
+  }
   tone(i ? 250 : 190, i ? 85 : 67, 0.08 * power)
   tone(520, 840, 0.024 * power, 0.09, 0.04)
 }
+function stopAgent() {
+  if (bot) {
+    bot.onmessage = null
+    bot.onerror = null
+    bot.terminate()
+  }
+  bot = null
+  pending = null
+}
+function requestPlan(ahead) {
+  pending = null
+  bot.postMessage({
+    env,
+    ahead,
+    adjustable: !!mode,
+    seed: ahead === 0 ? Math.floor(Math.random() * 2 ** 32) : undefined,
+  })
+}
 function tick() {
   if (!active || env.won) return
-  if (bot && env.tick % INTERVAL === 0) {
-    const act = bot(observe(env))
-    for (let i = 0; i < 2; i++) if (act[i]) fire(i, act[i])
+  if (bot && env.tick - agentStart >= 45 * HZ) {
+    stopAgent()
+    hint()
+    $('#hint').textContent = 'Agent stopped after 45s. Take over or try again.'
+  }
+  if (bot && pending && env.tick >= pending.at && performance.now() - lastStroke >= 200) {
+    const { action } = pending
+    if (action) fire(action.side, action.power)
+    requestPlan(nextDecision(action))
   }
   const was = env.count
   step(env)
   if (env.count > was) tone(580 + env.count * 80, 1100, 0.065, 0.24)
   if (env.won) {
     const record = best(),
-      pb = !assisted && (!record || env.tick < record)
+      pb = !shuffled && !assisted && (!record || env.tick < record)
     if (pb) value('best' + mode, env.tick)
     $('#result').textContent = bot ? 'Agent cleared it!' : pb ? 'New best!' : 'All six landed!'
     $('#elapsed').textContent = time(env.tick) + '.' + Math.floor(((env.tick % HZ) * 10) / HZ)
+    $('#total').textContent = strokes + (strokes === 1 ? ' press' : ' presses')
     $('#finish').hidden = false
-    bot = null
+    stopAgent()
     hint()
     clear()
     ;[523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.08, 0.28, 0.1 * i))
@@ -151,63 +206,70 @@ function frame(now) {
     const dt = clock(now)
     for (let i = 0; i < 2; i++) {
       buttons[i].classList.toggle('down', held[i] !== null || env.tick < light[i])
-      const level = mode && held[i] !== null ? power(held[i]) * 100 : 0
-      buttons[i].style.setProperty('--level', level + '%')
     }
     if (dt || !env.tick) draw(env, Math.min(dt, 0.05))
     if (active) ui()
   }
   requestAnimationFrame(frame)
 }
-function power(start) {
-  return 0.35 + 0.65 * Math.min(1, (performance.now() - start) / 510)
+// The ends of the pad have full-strength and gentle landing areas for thumbs.
+function tapPower(button, clientY) {
+  const { top, height } = button.getBoundingClientRect()
+  const fraction = Math.max(0, Math.min(1, ((clientY - top) / height - 0.2) / 0.6))
+  return 1 - 0.65 * fraction
 }
-function down(i) {
+function down(i, source, power) {
   if (held[i] !== null || dialog.open || env.won) return
-  enable()
   if (bot) {
-    bot = null
+    stopAgent()
     hint()
   }
-  held[i] = performance.now()
-  if (!active) clock(null)
-  if (!mode) fire(i, 1)
-  else active = true
+  held[i] = source
+  if (!active) clock(performance.now())
+  enable()
+  fire(i, mode ? power : 1)
 }
-function up(i) {
-  if (held[i] !== null && mode) fire(i, power(held[i]))
-  held[i] = null
+function up(i, source) {
+  if (held[i] === source) held[i] = null
 }
 function clear() {
   held.fill(null)
+  modifiers.clear()
 }
 buttons.forEach((b, i) => {
   b.oncontextmenu = (e) => e.preventDefault()
   b.onpointerdown = (e) => {
     if (e.button !== 0) return
     b.setPointerCapture(e.pointerId)
-    down(i)
+    down(i, e.pointerId, tapPower(b, e.clientY))
   }
-  b.onpointerup = () => up(i)
-  b.onpointercancel = () => (held[i] = null)
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = (e) => up(i, e.pointerId)
   b.onclick = (e) => {
-    if (e.detail === 0) {
-      down(i)
-      up(i)
+    // Assistive activation or keyboard focus activation has no pointer position.
+    if (e.detail === 0 && !e.pointerType) {
+      down(i, 'click', 0.675)
+      up(i, 'click')
     }
   }
 })
 const keys = { KeyA: 0, KeyD: 1, ArrowLeft: 0, ArrowRight: 1 }
 window.onkeydown = (e) => {
-  if (e.repeat || dialog.open || e.altKey || e.ctrlKey || e.metaKey) return
+  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey) return
+  if (mode && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) {
+    e.preventDefault()
+    modifiers.add(e.code)
+  }
   if (e.code in keys) {
     e.preventDefault()
-    down(keys[e.code])
+    if (e.repeat) return
+    const power = modifiers.has('ArrowUp') ? 1 : modifiers.has('ArrowDown') ? 0.35 : 0.675
+    down(keys[e.code], e.code, power)
   }
-  if (e.code === 'KeyR') reset()
+  if (!e.repeat && e.code === 'KeyR') reset()
 }
 window.onkeyup = (e) => {
-  if (e.code in keys) up(keys[e.code])
+  modifiers.delete(e.code)
+  if (e.code in keys) up(keys[e.code], e.code)
 }
 window.onblur = clear
 document.onvisibilitychange = () => {
@@ -225,21 +287,40 @@ modes.forEach(
   (b, i) =>
     (b.onclick = () => {
       if (i === mode) return
-      if (active) reset()
+      if (active || bot) reset()
       clear()
       mode = i
       hint()
     }),
 )
+$('#shuffle').onclick = () => {
+  shuffled = true
+  reset()
+}
+$('#classic').onclick = () => {
+  shuffled = false
+  reset()
+}
 agent.onclick = () => {
   if (env.won) reset()
-  if (bot) bot = null
+  if (bot) stopAgent()
   else {
     enable()
     clear()
-    if (!active) clock(null)
-    active = assisted = true
-    bot = controller(mode ? variable : fixed, random(Math.random() * 2 ** 32))
+    assisted = true
+    agentStart = env.tick
+    bot = new Worker(new URL('./agent-worker.js', import.meta.url), { type: 'module' })
+    bot.onmessage = ({ data }) => {
+      pending = data
+      if (!active) clock(null)
+      active = true
+    }
+    bot.onerror = () => {
+      stopAgent()
+      hint()
+      $('#hint').textContent = 'Agent unavailable. Reload to try again.'
+    }
+    requestPlan(0)
   }
   hint()
 }

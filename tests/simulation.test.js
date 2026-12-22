@@ -158,12 +158,67 @@ test('robot replay matches the policy after camera coordinate conversion', () =>
     rings: obs.rings.map((r) => [r.x * 800, (1 - r.y) * 670]),
   }
   const a = adapter('variable', 102),
-    policy = controller(variable, random(102))
+    policy = controller(variable, random(102), { singleStroke: true })
   for (let t = 0; t < 4000; t += 200) {
     const [left, right] = policy(obs)
+    assert(!(left && right))
     assert.deepEqual(a({ ...frame, t }), { t, left, right })
     assert.equal(a({ ...frame, t: t + 50 }).reason, 'early or out of order')
   }
   assert.equal(a({ ...frame, t: 4000, rings: [] }).left, 0)
   assert.equal(a({ ...frame, t: 4000, complete: true }).reason, 'complete')
+})
+
+import { shuffle } from '../docs/layout.js'
+import { planner, nextDecision, advance } from '../docs/planner.js'
+
+test('shuffle moves each nozzle, changes the outline and keeps rings inside the glass', () => {
+  const base = create()
+  assert.equal(base.layout, null)
+  assert.equal(base.jets, base.rightJets)
+  const features = new Set()
+  for (let i = 1; i <= 12; i++) {
+    const seed = i * 7919
+    const params = shuffle(seed)
+    assert.deepEqual(shuffle(seed), params)
+    const e = create(i, params)
+    assert.notEqual(e.jets, e.rightJets)
+    assert(e.jets > e.layout.points[0][0] + 7 && e.rightJets > e.layout.points[0][0] + 7)
+    features.add(e.layout.top)
+    for (let t = 0; t < 4 * HZ; t++) {
+      if (t % 60 === 0) press(e, t % 120 === 0 ? 0 : 1)
+      step(e)
+      for (const r of e.rings)
+        for (const { nx, ny, offset } of e.layout.walls) {
+          const dist = r.x * nx + r.y * ny - offset
+          const reach = T + R * Math.sqrt(Math.max(0, 1 - (nx * r.nx + ny * r.ny) ** 2))
+          assert(dist > reach - 1.5)
+        }
+    }
+  }
+  assert.equal(features.size, 12)
+})
+test('planner waits on a complete stack and spaces every press across both pumps', () => {
+  assert.equal(2 * (R + T), 21.6)
+  assert.equal(2 * T, 4.4)
+  for (const variable of [false, true]) {
+    const pick = planner(variable, 123)
+    const e = create(123, shuffle(876))
+    const times = []
+    while (e.tick < 8 * HZ && !e.won) {
+      const a = pick(e)
+      if (a) {
+        assert(a.power <= 1 && a.power >= 0.35)
+        if (!variable) assert.equal(a.power, 1)
+        if (times.length) assert(e.tick - times.at(-1) >= 0.2 * HZ)
+        times.push(e.tick)
+      }
+      advance(e, a, nextDecision(a))
+    }
+    assert(times.length > 0)
+    const complete = single(POSTS[0], TIP - 6)
+    step(complete)
+    assert.equal(pick(complete), null)
+    assert(nextDecision({ recovery: true }) >= 0.2 * HZ)
+  }
 })

@@ -49,7 +49,7 @@ function dot(f, w, i) {
 function sigmoid(x) {
   return 1 / (1 + Math.exp(-x))
 }
-export function controller(weights, rng) {
+export function controller(weights, rng, { singleStroke = false } = {}) {
   let recent = [0, 0]
   return (frame) => {
     const action = [0, 1].map((side) => {
@@ -57,6 +57,13 @@ export function controller(weights, rng) {
       if (rng() >= sigmoid(dot(f, weights, 0))) return 0
       return weights.length === f.length ? 1 : 0.35 + 0.65 * sigmoid(dot(f, weights, f.length))
     })
+    // A two-actuator robot must issue just one command per decision. Keep
+    // the stronger proposal and alternate sides on ties using recent history.
+    if (singleStroke && action[0] && action[1]) {
+      const chosen =
+        action[0] === action[1] ? Number(recent[0] > recent[1]) : Number(action[1] > action[0])
+      action[1 - chosen] = 0
+    }
     recent = recent.map((v, i) => 0.5 * v + action[i])
     return action
   }

@@ -1,8 +1,8 @@
 // Millimetres, seconds. +y is up, +z points towards the viewer.
 export const W = 160,
   H = 134,
-  R = 9,
-  T = 1.8,
+  R = 8.6,
+  T = 2.2,
   PEG = 1.8,
   BASE = 41,
   TIP = 77
@@ -69,7 +69,17 @@ export function flow(env, x, y, out = {}) {
   y = clamp(y, 0, H - 0.001)
   out.u = out.v = 0
   current(env.pumps[0], clamp(x + JET - env.jets, 0, W - 0.001), y, 1, out)
-  current(env.pumps[1], clamp(x - JET + env.jets, 0.001, W), y, -1, out)
+  current(env.pumps[1], clamp(x - JET + env.rightJets, 0.001, W), y, -1, out)
+  if (env.layout) {
+    // Divert flow tangentially as a sloping wall is approached.
+    for (const { nx, ny, offset } of env.layout.walls) {
+      const d = nx * x + ny * y - offset
+      if (d >= 9) continue
+      const normal = (out.u * nx + out.v * ny) * (1 - Math.max(0, d) / 9)
+      out.u -= nx * normal
+      out.v -= ny * normal
+    }
+  }
   return out
 }
 function pump() {
@@ -85,6 +95,8 @@ export function create(
     spacing = 54,
     tip = TIP,
     jets = JET,
+    rightJets = jets,
+    layout = null,
     bias = 0,
     count = COUNT,
   } = {},
@@ -105,12 +117,20 @@ export function create(
     wz: 0,
     peg: -1,
   }))
-  for (const r of rings) orient(r)
+  for (const [i, r] of rings.entries()) {
+    orient(r)
+    if (layout && (i === 0 || i === rings.length - 1)) {
+      // The end rings start above the sloping corners of the floor.
+      r.y = layout.rise + R + T + 1
+    }
+  }
   return {
     rings,
     posts: [(W - spacing) / 2, (W + spacing) / 2],
     tip,
     jets,
+    rightJets,
+    layout,
     bias,
     pumps: [pump(), pump()],
     gravity,
@@ -246,6 +266,12 @@ function obstacle(a, env) {
   if (a.x > W - 12) wall(a, -1, 0, 0, W - a.x)
   if (a.y < 12) wall(a, 0, 1, 0, a.y)
   if (a.y > H - 12) wall(a, 0, -1, 0, H - a.y)
+  if (env.layout && (a.x < 60 || a.x > W - 60)) {
+    for (const { nx, ny, offset } of env.layout.walls) {
+      const d = nx * a.x + ny * a.y - offset
+      if (d < R + T) wall(a, nx, ny, 0, d)
+    }
+  }
   if (a.z < 0) wall(a, 0, 0, 1, DEPTH / 2 + a.z)
   else wall(a, 0, 0, -1, DEPTH / 2 - a.z)
   if (a.y < BASE - 14 || a.y > env.tip + 13) return

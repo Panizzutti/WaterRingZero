@@ -141,7 +141,7 @@ export function renderer(canvas, objectCanvas) {
       }
     }
     for (let i = 0; i < 2; i++) {
-      const x = i ? W - env.jets : env.jets
+      const x = i ? W - env.rightJets : env.jets
       const power = env.pumps[i].speed / 580
       if (power > 0.02) {
         const g = water.createLinearGradient(x, H, x, H - 85)

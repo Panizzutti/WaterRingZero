@@ -7,7 +7,7 @@ import variable from '../docs/variable.js'
 // t is capture time in ms. A new session starts with a new adapter.
 export function adapter(mode = 'fixed', seed = 1) {
   if (mode !== 'fixed' && mode !== 'variable') throw Error('Use fixed or variable')
-  const policy = controller(mode === 'fixed' ? fixed : variable, random(seed))
+  const policy = controller(mode === 'fixed' ? fixed : variable, random(seed), { singleStroke: true })
   let last = -Infinity
   return (frame) => {
     const stop = (reason) => ({ left: 0, right: 0, reason })
