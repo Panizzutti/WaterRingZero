@@ -28,8 +28,9 @@ function actor(episode, bytes) {
 
 async function selectedActor(run, fallback) {
   try {
-    const { best } = await readTelemetry(run)
-    if (best.episodes) return actor(best.episodes, await readActor(best.episodes, run))
+    const { best, initialEpisode = 0 } = await readTelemetry(run)
+    const version = initialEpisode + best.episodes
+    if (version) return actor(version, await readActor(best.episodes, run))
   } catch {
     // Missing, incomplete or concurrently replaced checkpoint. Retry next round.
   }

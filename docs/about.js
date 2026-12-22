@@ -49,12 +49,14 @@ function update() {
 $('delay').oninput = update
 update()
 
-// This is a fixed validation snapshot. Exploring earlier evaluations leaves
-// the playable checkpoint unchanged.
+// The preview data ends at the bundled player. The archive continues through
+// early stopping, independent of the current run's arena feed.
 async function trainingHistory() {
-  const response = await fetch('./validation.json?v=10')
+  const response = await fetch('./validation.json?v=13')
   if (!response.ok) return
-  const { baseline, validation } = await response.json()
+  const { baseline, validation: preview, archive } = await response.json()
+  const validation = preview.concat(archive.laterChecks)
+  const selected = validation.findIndex((row) => row.episodes === archive.selectedEpisode)
   const x = (i) => 36 + (i * 313) / (validation.length - 1)
   const y = (wins) => 111 - (wins - 115) * 2.12
   for (const wins of [120, 130, 140, 150, 160]) {
@@ -70,7 +72,7 @@ async function trainingHistory() {
   $('curve').setAttribute('points', validation.map(({ wins }, i) => x(i) + ',' + y(wins)).join(' '))
   const slider = $('checkpoint')
   slider.max = validation.length - 1
-  slider.value = slider.max
+  slider.value = selected
   function select() {
     const i = slider.valueAsNumber
     const { episodes, wins, seconds, presses } = validation[i]
@@ -82,6 +84,8 @@ async function trainingHistory() {
     $('point').setAttribute('cx', x(i))
     $('point').setAttribute('cy', y(wins))
     const row = $('candidate').cells
+    row[0].textContent =
+      i === selected ? 'PPO · Best' : i === preview.length - 1 ? 'PPO · Demo' : 'PPO'
     row[1].textContent = wins
     row[2].textContent = seconds.toFixed(2) + ' s'
     row[3].textContent = presses.toFixed(2)

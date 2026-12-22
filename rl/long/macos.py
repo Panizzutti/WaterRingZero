@@ -1,5 +1,6 @@
 """Start or resume the local trainer independently of an open shell on macOS."""
 
+import argparse
 import json
 import os
 import plistlib
@@ -9,9 +10,20 @@ import sys
 from pathlib import Path
 
 project = Path(__file__).resolve().parents[2]
-run = project / ".local/million"
+parser = argparse.ArgumentParser()
+parser.add_argument(
+    "--live", action="store_true", help="Continue the completed million run on new physics"
+)
+args = parser.parse_args()
+previous = project / ".local/million"
+run = project / ".local/live" if args.live else previous
+options = ["--continue-from", str(previous)] if args.live else []
+if args.live:
+    source = previous / "status.json"
+    if not source.is_file() or not json.loads(source.read_text()).get("finished"):
+        sys.exit("No finished source run found")
 run.mkdir(exist_ok=True, parents=True)
-label = "local.waterringzero.ppo"
+label = "local.waterringzero.ppo" + (".live" if args.live else "")
 domain = f"gui/{os.getuid()}"
 state = run / "status.json"
 if state.exists():
@@ -29,12 +41,12 @@ if service.returncode == 0:
         sys.exit("Already running")
     subprocess.run(["launchctl", "bootout", domain + "/" + label], check=True)
 if (run / "pause").exists():
-    sys.exit("Remove .local/million/pause to resume.")
+    sys.exit(f"Remove {run / 'pause'} to resume.")
 spec = {
     "Label": label,
     "RunAtLoad": True,
     "WorkingDirectory": str(project),
-    "ProgramArguments": [sys.executable, "-u", "rl/long/train.py", "--run", str(run)],
+    "ProgramArguments": [sys.executable, "-u", "rl/long/train.py", "--run", str(run), *options],
     "Nice": 12,
     "StandardOutPath": str(run / "train.log"),
     "StandardErrorPath": str(run / "errors.log"),
@@ -43,4 +55,4 @@ spec = {
 path = run / "train.plist"
 path.write_bytes(plistlib.dumps(spec))
 subprocess.run(["launchctl", "bootstrap", domain, str(path)], check=True)
-print("Training service loaded. Progress in .local/million/status.json.")
+print(f"Training service loaded. Progress in {state}.")

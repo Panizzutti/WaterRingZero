@@ -28,14 +28,29 @@ function checkpoint(row) {
   return { episodes: count(row.episodes), ...metrics(row) }
 }
 
-function snapshot({ episodes, phase, updated, baseline, history, best }) {
+function snapshot({
+  episodes,
+  phase,
+  updated,
+  baseline,
+  history,
+  best,
+  settings,
+  evaluating,
+  recentBatches,
+  reason,
+}) {
   if (
     !Number.isFinite(updated) ||
     !history.length ||
     !['training', 'validation', 'testing', 'paused', 'finished'].includes(phase)
   )
     throw Error('Incomplete run')
-  if (phase !== 'paused' && phase !== 'finished' && Date.now() / 1000 - updated > 300)
+  if (
+    phase !== 'paused' &&
+    phase !== 'finished' &&
+    (Date.now() / 1000 - updated > 300 || updated > Date.now() / 1000 + 60)
+  )
     phase = 'stale'
   return {
     episodes: count(episodes),
@@ -44,6 +59,20 @@ function snapshot({ episodes, phase, updated, baseline, history, best }) {
     baseline: metrics(baseline),
     validation: history.map(checkpoint),
     best: checkpoint(best),
+    ...(settings?.seedOffset !== undefined && {
+      previousGames: count(settings.seedOffset),
+      initialEpisode: count(settings.initialEpisode),
+      frequency: count(settings.frequency),
+      batch: count(settings.batch),
+      recentBatches: recentBatches.slice(-50).map(({ episodes, updated }) => {
+        if (!Number.isFinite(updated)) throw Error('Invalid timestamp')
+        return { episodes: count(episodes), updated }
+      }),
+    }),
+    ...(evaluating && {
+      evaluating: { completed: count(evaluating.completed), games: count(evaluating.games) },
+    }),
+    ...(['plateau', 'cap'].includes(reason) && { reason }),
   }
 }
 

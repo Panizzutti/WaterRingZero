@@ -1,3 +1,4 @@
+import { liveView, source, delay, slotName } from './live.js?v=13'
 import { mountShell, samples } from './shell.js?v=12'
 import { collection } from './collection.js?v=11'
 import { celebrate, resetCheers } from './cheers.js?v=12'
@@ -22,10 +23,19 @@ const sampleKey = new URLSearchParams(location.search).get('toy')
 const sample = Object.hasOwn(samples, sampleKey) && !broadcast ? samples[sampleKey] : null
 let caps = []
 const lite = new URLSearchParams(location.search).has('lite')
-const staticSite =
-  location.protocol === 'file:' ||
-  location.hostname.endsWith('.github.io') ||
-  new URLSearchParams(location.search).has('preview')
+const query = new URLSearchParams(location.search)
+const previewOnly = location.protocol === 'file:' || query.has('preview') || !!sample
+const publicFeed = !previewOnly && (location.hostname.endsWith('.github.io') || query.has('live'))
+const staticSite = previewOnly || publicFeed
+let schedule,
+  following = false,
+  detached = false,
+  nextPublicPoll = 0,
+  joining = false,
+  currentView,
+  lastTotal,
+  displayedTime,
+  watched = 0
 const paint = renderer($('arena-water'), $('arena-objects'))
 const director = makeDirector(crypto.getRandomValues(new Uint32Array(1))[0])
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0] || 1
@@ -109,7 +119,64 @@ function showResults(items) {
     }),
   )
 }
-function learning(data) {
+function progress(data, time) {
+  const running = data.previousGames !== undefined
+  $('training-progress').hidden = !running
+  const total = (data.previousGames ?? 0) + (data.episodes ?? data.validation.at(-1).episodes)
+  write('a-games', fmt(total))
+  if (!running) return
+  if (lastTotal && total > lastTotal && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    $('a-games').animate(
+      [
+        { color: '#54f2cd', transform: 'scale(1.09)' },
+        { color: '#fff', transform: 'scale(1)' },
+      ],
+      { duration: 860, easing: 'ease-out' },
+    )
+  }
+  lastTotal = total
+  const { episodes, frequency, evaluating, phase } = data
+  const done = phase === 'finished'
+  const remaining = frequency - (episodes % frequency)
+  const completed = evaluating ? evaluating.completed / evaluating.games : 1 - remaining / frequency
+  write('run-count', '+' + fmt(episodes) + ' this run')
+  write(
+    'check-count',
+    done
+      ? data.reason === 'plateau'
+        ? 'Stopped at plateau'
+        : 'Target reached'
+      : evaluating
+        ? fmt(evaluating.completed) + ' / ' + fmt(evaluating.games) + ' checked'
+        : phase === 'testing'
+          ? 'Final tests'
+          : fmt(remaining) + ' to next check',
+  )
+  $('check-fill').style.width = (done ? 100 : 100 * completed) + '%'
+  const age = Math.max(0, Math.floor(time / 1000 - data.updated))
+  const recent = data.recentBatches
+  const batch = recent.length > 1 ? recent.at(-1).episodes - recent.at(-2).episodes : data.batch
+  const label =
+    age < 60
+      ? age + 's'
+      : age < 3600
+        ? Math.floor(age / 60) + 'm'
+        : age < 86400
+          ? Math.floor(age / 3600) + 'h'
+          : Math.floor(age / 86400) + 'd'
+  write(
+    'feed-clock',
+    done
+      ? 'Final check'
+      : (phase === 'training' ? '+' + fmt(batch) + ' · ' : 'Updated ') + label + ' ago',
+  )
+  $('a-games').title =
+    fmt(data.previousGames) + ' earlier games + ' + fmt(episodes) + ' on the current simulator'
+}
+function learning(data, time = Date.now()) {
+  currentView = data
+  progress(data, time)
+
   recentMetrics(data.validation)
   const { baseline, validation: rows } = data
   const last = rows.at(-1)
@@ -117,13 +184,9 @@ function learning(data) {
   const delta = rate(best) - rate(baseline)
   write('a-rate', percent(best))
   write('a-gain', signed(delta, 1) + ' pts')
-  write('a-games', fmt(data.episodes ?? last.episodes))
   write('a-baseline', 'Start ' + percent(baseline))
   write('a-latest', 'Latest ' + percent(last))
-  write(
-    'arena-caption',
-    'PPO validation · ' + fmt(last.wins) + ' wins in ' + fmt(last.games) + ' games',
-  )
+  write('validation-result', 'PPO · ' + fmt(last.wins) + ' wins in ' + fmt(last.games) + ' games')
   const history = [rate(baseline), ...rows.map(rate)]
   const low = Math.floor(Math.min(...history) - 0.25),
     high = Math.ceil(Math.max(...history) + 0.25)
@@ -166,9 +229,22 @@ function learning(data) {
   )
   write(
     'feed-explanation',
-    data.phase
-      ? 'The trainer runs separately. After the opening round, the arena checks for a selected checkpoint between rounds. Watching and submitting challenges do not update the neural network.'
-      : 'This preview plays new rounds in your browser with a saved PPO network. The learning curve is a snapshot of its training history. Watching does not train the network.',
+    data.previousGames !== undefined
+      ? 'A Mac trains the PPO network in batches of ' +
+          fmt(data.batch) +
+          ' simulated games. The total includes ' +
+          fmt(data.previousGames) +
+          ' from the earlier run. The new run started with the player selected at ' +
+          fmt(data.initialEpisode) +
+          ' and checks it every ' +
+          fmt(data.frequency) +
+          ' new games. The player number counts training in its own lineage. Watching adds no training games. ' +
+          (publicFeed
+            ? 'The broadcast follows the Mac with a two-minute delay. Pausing, skipping or requesting a tank starts a personal exhibition on this device. Choose Rejoin to return.'
+            : 'The arena checks for an updated player between rounds.')
+      : data.phase
+        ? 'The trainer runs separately. After the opening round, the arena checks for a selected checkpoint between rounds. Watching and submitting challenges do not update the neural network.'
+        : 'This preview plays new rounds in your browser with a saved PPO network. The learning curve is a snapshot of its training history. Watching does not train the network.',
   )
 }
 function showGlass(id, env) {
@@ -253,7 +329,7 @@ function begin(spec, n, actor, tier, onAir = false) {
   jets.right = {}
   $('arena').toggleAttribute('data-boss', spec.type === 'Boss')
   sequence = n
-  elapsed = lastCount = 0
+  watched = elapsed = lastCount = 0
   lastTime = null
   rewardSeries = [0]
   eventUntil = 0
@@ -275,7 +351,15 @@ function begin(spec, n, actor, tier, onAir = false) {
   render(0)
 }
 
+function detach() {
+  if (!publicFeed || !schedule) return
+  detached = true
+  following = false
+  $('rejoin').hidden = false
+  feed('Exhibition')
+}
 function next(spec, tier) {
+  if (spec) detach()
   if (!sequence && !spec && sample) {
     const [family, material, title, start] = sample
     return begin(
@@ -365,7 +449,7 @@ function render(dt) {
           landed: env.count,
           rings: env.rings.length,
         },
-        env.tick / HZ,
+        following ? watched : env.tick / HZ,
       )
       localResults = [
         ...localResults.slice(-19),
@@ -394,7 +478,12 @@ function frame(now) {
   if (!round) return
   const dt = lastTime === null ? 0 : Math.min(0.25, (now - lastTime) / 1000)
   lastTime = now
-  elapsed = shared ? Math.max(0, (now + offset - startedAt) / 1000) : elapsed + dt
+  watched += dt
+  elapsed = following
+    ? Math.max(0, (Date.now() - delay - startedAt) / 1000)
+    : shared
+      ? Math.max(0, (now + offset - startedAt) / 1000)
+      : elapsed + dt
   const target = Math.floor(elapsed * HZ)
   // Late arrivals catch up in short batches. Rendering never decides a stroke.
   const previousTick = round.env.tick
@@ -420,6 +509,7 @@ function frame(now) {
   if (joining) return
   render(dt)
   if (round.done && elapsed - round.env.tick / HZ > 3) {
+    if (following) return
     if (!shared) next()
     else if (now - lastPoll > 450) lastPoll = -Infinity
   }
@@ -431,13 +521,17 @@ function wake() {
 }
 function feed(message) {
   write('feed-status', message)
-  $('feed-status').toggleAttribute('data-shared', shared && message === 'On air')
+  $('feed-status').toggleAttribute('data-shared', (shared && message === 'On air') || following)
   $('arena-skip').hidden = shared
   $('arena-pause').hidden = shared
   $('boss-request').disabled = !round || message === 'Reconnecting'
   write(
     'channel-footer',
-    shared ? 'Request a boss tank in Watch' : 'WaterRingZero · Simulated play',
+    following
+      ? 'WaterRingZero · 2 min delay'
+      : shared
+        ? 'Request a boss tank in Watch'
+        : 'WaterRingZero · Simulated play',
   )
   write('boss-request-label', shared ? 'Request boss' : 'Boss tank')
   $('boss-request').title = shared
@@ -452,7 +546,90 @@ const fetchData = async (path) => {
 async function loadPlayer(file, episode) {
   const buffer = await (await fetchData(file)).arrayBuffer()
   if (buffer.byteLength !== 424980) throw Error('Incomplete checkpoint')
-  return { episode, net: loadActor(new Float32Array(buffer)) }
+  const weights = new Float32Array(buffer)
+  if (!weights.every(Number.isFinite)) throw Error('Invalid weights')
+  return { episode, net: loadActor(weights) }
+}
+const liveActors = new Map()
+async function publicPlayer(version) {
+  if (!version) return packaged
+  if (!Number.isSafeInteger(version) || version < 0) throw Error('Invalid player')
+  if (liveActors.has(version)) return liveActors.get(version)
+  const actor = await loadPlayer(source + 'actor-' + version + '.bin', version)
+  liveActors.set(version, actor)
+  if (liveActors.size > 3) liveActors.delete(liveActors.keys().next().value)
+  return actor
+}
+async function tune() {
+  if (joining || !schedule || !active || document.hidden) return
+  joining = true
+  try {
+    const { round: item, stats: view, time } = liveView(schedule, Date.now())
+    if (currentView?.updated !== view.updated || currentView?.phase !== view.phase)
+      learning(view, time)
+    else if (displayedTime !== Math.floor(time / 1000)) progress(view, time)
+    displayedTime = Math.floor(time / 1000)
+    if (detached || paused) return
+    if (!item) {
+      following = false
+      feed('Exhibition')
+      if (!round || (!player.episode && view.best)) {
+        player = await publicPlayer(view.initialEpisode + view.best.episodes)
+        if (!round) next()
+      }
+      return
+    }
+    if (!following || startedAt !== item.startedAt) {
+      const actor = await publicPlayer(item.episode)
+      if (detached || paused) return
+      player = actor
+      startedAt = item.startedAt
+      following = true
+      begin(item.spec, item.round, actor, item.tier)
+      feed('Live · 2m delay')
+    }
+  } catch {
+    // A GitHub edge can receive feed.json before the corresponding actor.
+    following = false
+    feed('Reconnecting')
+    if (!round) next()
+    await new Promise((resolve) => setTimeout(resolve, 4000))
+  } finally {
+    joining = false
+  }
+}
+async function pullPublic() {
+  const target = Date.now() - 30000
+  nextPublicPoll = performance.now() + 60000 - (target % 60000)
+  try {
+    let data = await (await fetchData(source + slotName(target))).json()
+    if (Date.now() - data.published > delay && !['paused', 'finished'].includes(data.phase)) {
+      const latest = await (await fetchData(source + 'feed.json')).json()
+      if (latest.published > data.published) data = latest
+    }
+    liveView(data, Date.now())
+    if (!schedule || data.published >= schedule.published) schedule = data
+  } catch {
+    nextPublicPoll = performance.now() + 10000
+    if (!schedule) {
+      if (!round) next()
+      feed('Preview')
+    }
+  }
+  await tune()
+}
+// Refresh progress even when the viewer pauses their personal exhibition.
+if (publicFeed)
+  setInterval(() => {
+    if (!active || document.hidden || !packaged) return
+    if (!pending && performance.now() >= nextPublicPoll) update()
+    else tune()
+  }, 250)
+$('rejoin').onclick = () => {
+  if (paused) $('arena-pause').click()
+  detached = false
+  $('rejoin').hidden = true
+  tune()
 }
 async function update() {
   pending = true
@@ -460,13 +637,14 @@ async function update() {
   try {
     if (!packaged) {
       const [data, actor] = await Promise.all([
-        fetchData('validation.json?v=10').then((r) => r.json()),
+        fetchData('validation.json?v=13').then((r) => r.json()),
         loadPlayer('ppo.bin?v=10', 0),
       ])
       packaged = { ...actor, data, games: data.validation.at(-1).episodes }
       player = packaged
       learning(data)
     }
+    if (publicFeed) return await pullPublic()
     if (staticSite) {
       if (!round) next()
       feed('Preview')
@@ -505,8 +683,9 @@ async function update() {
       try {
         stats = await (await fetchData('arena.json')).json()
         learning(stats)
-        if (!shared && stats.best.episodes && stats.best.episodes !== player.episode) {
-          player = await loadPlayer('arena.bin?episode=' + stats.best.episodes, stats.best.episodes)
+        const version = (stats.initialEpisode ?? 0) + stats.best.episodes
+        if (!shared && version && version !== player.episode) {
+          player = await loadPlayer('arena.bin?episode=' + stats.best.episodes, version)
         }
       } catch {
         if (stats) learning({ ...stats, phase: 'offline' })
@@ -531,10 +710,14 @@ async function update() {
   }
 }
 $('arena-skip').onclick = () => {
-  if (round && !shared) next()
+  if (round && !shared) {
+    detach()
+    next()
+  }
 }
 $('arena-pause').onclick = () => {
   if (shared) return
+  detach()
   paused = !paused
   const label = paused ? 'Resume exhibition' : 'Pause exhibition'
   $('arena-pause').title = label

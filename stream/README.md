@@ -1,6 +1,21 @@
 # Run the WaterRingZero arena
 
-The [public preview](https://panizzutti.github.io/WaterRingZero/?v=12.1#arena) plays new rounds in each browser using saved training results. The server mode below runs one shared sequence with a public challenge queue. Video encoding is optional. The same Watch section works in both modes.
+The [public arena](https://panizzutti.github.io/WaterRingZero/?v=13#arena) replays the host's rounds with a two-minute buffer. Each viewer's browser simulates the same tank and player at normal speed. No video encoder is required. Play a personal challenge or skip a round to leave the broadcast. **Rejoin** returns to the host's current delayed round. Tickets and tier records on Pages belong to that browser. The direct server mode below also supports a shared request queue.
+
+## Public broadcast on the project Mac
+
+Start the [continuation trainer](../rl/long/README.md) first. Its run directory is `.local/live`. For the WaterRingZero maintainer, the following commands start and inspect the broadcast in the current macOS login session.
+
+```sh
+python3 stream/macos.py --publish
+python3 stream/macos.py --status
+```
+
+Open [local broadcast view](http://127.0.0.1:8196/?broadcast=1) for the direct channel. The Mac must stay awake and logged in. Use `python3 stream/macos.py --stop` to stop the host and publisher independently of training. After a reboot, resume the trainer and repeat the launch command. Omit `--publish` to run a private local channel. Other installations can use the general setup below.
+
+Publication requires local SSH push access to the project repository. Once per minute the host writes sanitized metrics, recorded batch times, generated round specifications and the selected inference weights to the separate [arena-data branch](https://github.com/Panizzutti/WaterRingZero/tree/arena-data). Each commit is built from in-memory blobs in an isolated bare repository. No token goes to viewers. Custom submissions, logs, local paths and optimizer state stay on the Mac. The last twelve minute files rotate to avoid stale GitHub CDN responses. The browser uses the device clock to follow recorded events and labels interrupted updates. A finished, stale or paused report stops publication until the trainer updates again.
+
+The large count includes 92,160 previous games plus the games completed on the revised simulator. The player label starts at 67,584 and adds the selected checkpoint's games from the new run. Only validation can select a new player, which joins between rounds. Validation, test games and audience views add nothing to the training count. Use [archived preview](https://panizzutti.github.io/WaterRingZero/?preview=1#arena) to see the fixed demo. During active training, run `node tests/live-browser.js https://panizzutti.github.io/WaterRingZero/` to compare two views and verify a real counter increase.
 
 ## Start small
 

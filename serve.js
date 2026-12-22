@@ -7,6 +7,11 @@ import { handleTelemetry } from './stream/telemetry.js'
 const channel = process.env.WRZ_CHANNEL === '1' ? await import('./stream/channel.js') : null
 const current = channel?.startChannel({ directory: process.env.WRZ_DATA_DIR })
 
+if (current && process.env.WRZ_PUBLISH === '1') {
+  const { startPublisher } = await import('./stream/publish.js')
+  startPublisher(current)
+}
+
 const types = {
   '.html': 'text/html',
   '.css': 'text/css',

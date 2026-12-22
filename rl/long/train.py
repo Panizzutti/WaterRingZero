@@ -37,10 +37,48 @@ def export(path, net):
     atomic(path, lambda p: array.astype("<f4").tofile(p))
 
 
-def initial_actor():
+def continuation(source, settings):
+    """Continue from selected weights with a new optimizer and held-out cohort."""
+    prior = json.loads((source / "status.json").read_text())
+    if not prior.get("finished") or prior["phase"] != "finished":
+        raise ValueError("The previous experiment is still active")
+    if prior["settings"]["batch"] != 128:
+        raise ValueError("A smoke test cannot seed a full training run")
+    base = prior["settings"].get("seedOffset", 0)
+    offset = base + prior["episodes"]
+    chosen = prior["best"]["episodes"]
+    archive = f"best-{chosen}.bin"
+    if not 0 <= chosen <= prior["episodes"] or prior["best"]["file"] != archive:
+        raise ValueError("Invalid source checkpoint")
+    remaining = 1_000_000 - offset
+    # Keep whole 1000-start geometry cycles aligned and both held-out sets
+    # independent of the source experiment. The simulator changed between runs.
+    held_out = prior["settings"].get("evaluationOffset", 0) + 1000
+    if not 0 < offset < 1_000_000 or held_out + settings["final"] > 1_000_000:
+        raise ValueError("No unused trial range remains")
+    settings.update(
+        seedOffset=offset,
+        initialEpisode=base + chosen,
+        evaluationOffset=held_out,
+        cap=min(settings["cap"], remaining),
+    )
+    return source / archive
+
+
+def initial_actor(source=None):
     actor = nn.Sequential(
         nn.Linear(D, 256), nn.ReLU(), nn.Linear(256, 256), nn.ReLU(), nn.Linear(256, 5)
     )
+    if source is not None:
+        count = sum(p.numel() for p in actor.parameters())
+        if source.stat().st_size != count * 4:
+            raise ValueError("Unexpected PPO weight size")
+        weights = torch.from_numpy(np.fromfile(source, "<f4"))
+        if not torch.isfinite(weights).all():
+            raise ValueError("Invalid PPO weights")
+        with torch.no_grad():
+            nn.utils.vector_to_parameters(weights, actor.parameters())
+        return actor
     # Transfer the fitted action values. New timing/history columns start at zero.
     old = torch.from_numpy(np.fromfile(ROOT / "docs/strategy.bin", "<f4"))
     with torch.no_grad():
@@ -77,6 +115,7 @@ class Pool:
         for p in self.processes:
             p.stdin.close()
             p.wait()
+            p.stdout.close()
 
     def collect(self, split, start, count, model, training=False):
         def run(i):
@@ -176,9 +215,15 @@ def update(data, actor, critic, opt):
 
 def main(args):
     path = args.run.resolve()
+    if args.continue_from and path == args.continue_from.resolve():
+        raise ValueError("A continuation needs a separate run directory")
     path.mkdir(exist_ok=True, parents=True)
-    lock = (path / "lock").open("w")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with (path / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        train_run(args, path)
+
+
+def train_run(args, path):
     smoke = args.smoke
     settings = (
         {"cap": 32, "batch": 8, "frequency": 16, "validation": 8, "patience": 2, "final": 8}
@@ -193,7 +238,10 @@ def main(args):
         }
     )
     snapshot = path / "state.pt"
-    actor = initial_actor()
+    previous = continuation(args.continue_from, settings) if args.continue_from else None
+    seed_offset = settings.get("seedOffset", 0)
+    evaluation_offset = settings.get("evaluationOffset", 0)
+    actor = initial_actor(previous)
     critic = nn.Sequential(
         nn.Linear(D, 192), nn.Tanh(), nn.Linear(192, 128), nn.Tanh(), nn.Linear(128, 1)
     )
@@ -208,6 +256,7 @@ def main(args):
         "best": None,
         "seconds": 0.0,
         "history": [],
+        "recentBatches": [],
         "validated": -1,
     }
     if snapshot.exists():
@@ -228,6 +277,10 @@ def main(args):
 
     def save(phase):
         state.update(phase=phase, updated=time.time())
+        if phase == "training":
+            recent = state.setdefault("recentBatches", [])
+            recent.append({"episodes": state["episodes"], "updated": state["updated"]})
+            del recent[:-50]
         payload = {
             "progress": state,
             "actor": actor.state_dict(),
@@ -239,15 +292,30 @@ def main(args):
         dump(path / "status.json", state)
         print(phase, state["episodes"], state.get("latest"), flush=True)
 
+    def evaluate(split, model, phase):
+        # Refresh the public status even when a full evaluation takes minutes.
+        total = settings["validation" if split == "valid" else "final"]
+        rows = []
+        for lo in range(0, total, 96):
+            dump(path / "status.json", dict(
+                state, phase=phase, updated=time.time(),
+                evaluating={"completed": lo, "games": total},
+            ))
+            rows.extend(workers.collect(split, evaluation_offset + lo, min(96, total - lo), model))
+        return rows
+
     try:
-        if "baseline" not in state:
+        if "baseline" not in state and previous is None:
             dump(path / "status.json", {"phase": "baseline", "settings": settings, "episodes": 0})
-            state["baseline"] = report(workers.collect("valid", 0, settings["validation"], None))
+            state["baseline"] = report(evaluate("valid", None, "validation"))
             save("baseline")
         while True:
             n = state["episodes"]
             if (n % settings["frequency"] == 0 or n == settings["cap"]) and state["validated"] != n:
-                metrics = report(workers.collect("valid", 0, settings["validation"], current))
+                metrics = report(evaluate("valid", current, "validation"))
+                if n == 0 and previous is not None:
+                    # An unmodified copy of the incoming actor is the reference.
+                    state["baseline"] = metrics
                 state["history"].append(dict(episodes=n, **metrics))
                 if state["best"] is None or metrics["score"] >= state["best"]["score"] + 0.5:
                     best = path / f"best-{n}.bin"
@@ -269,7 +337,9 @@ def main(args):
                 return
             t = time.monotonic()
             size = min(settings["batch"], settings["cap"] - n)
-            rows, data = workers.collect("smoke" if smoke else "train", n, size, current, True)
+            rows, data = workers.collect(
+                "smoke" if smoke else "train", seed_offset + n, size, current, True
+            )
             parity = update(data, actor, critic, opt)
             export(current, actor)
             state["episodes"] += size
@@ -277,8 +347,8 @@ def main(args):
             state["latest"] = dict(**report(rows), observations=len(data), parity=parity)
             save("training")
         save("testing")
-        for label, model in [("baseline", None), ("candidate", path / state["best"]["file"])]:
-            rows = workers.collect("test", 0, settings["final"], model)
+        for label, model in [("baseline", previous), ("candidate", path / state["best"]["file"])]:
+            rows = evaluate("test", model, "testing")
             dump(path / f"test-{label}.json", rows)
             state["test_" + label] = report(rows)
         state["finished"] = True
@@ -290,6 +360,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", type=Path, required=True)
+    parser.add_argument("--continue-from", type=Path, help="Finished run supplying the initial actor")
     parser.add_argument("--workers", type=int, default=3, choices=range(1, 5))
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--stop-after", type=int)

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fffaf0">
 <meta name="description" content="Play a pocket water ring toss game with two pumps and six rings, or watch a trained policy play.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://raw.githubusercontent.com/Panizzutti/WaterRingZero/arena-data/; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>WaterRingZero · Play a water ring toy and explore the AI</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css?v=9">
 <link rel="stylesheet" href="portal.css?v=9">
 <link rel="stylesheet" href="camera.css?v=9">
-<link rel="stylesheet" href="arena.css?v=11">
+<link rel="stylesheet" href="arena.css?v=13">
 <link rel="stylesheet" href="tiers.css?v=12">
 <link rel="stylesheet" href="shell.css?v=12">
 <link rel="preload" as="image" href="assets/poolside.jpg" media="(min-width:861px) and (min-height:501px)">
@@ -141,8 +141,8 @@
 <input id="lag" type="range" min="0" max="270" step="5" value="0"></label>
 <div class="watch"><button id="plain">Neural</button><button id="physics">Physics</button><button id="planned">Hybrid</button></div>
 <p class="fine"><b>Neural</b> sees two front views of simulated ring positions plus tank measurements. The slider adds a fixed delay between seeing a frame and pressing. It applies to Neural and PPO. <b>Physics</b> tries strokes in 3D up to 1.7 seconds ahead. <b>Hybrid</b> combines both.</p>
-<div class="watch"><button id="ppo">Arena · PPO + physics · 53,248 games</button></div>
-<p class="fine">On the earlier simulator, PPO alone won 157 of 600 validation games. The arena player adds short physics forecasts to that network. Try 120 ms above. The preview assigns half to the camera and half to the motor.</p>
+<div class="watch"><button id="ppo">Demo · PPO + physics · 53,248 games</button></div>
+<p class="fine">This demo adds short physics forecasts to a saved network. Try 120 ms above for 60 ms each of camera and motor delay. <a href="#arena">Follow the latest training run in the Arena ↓</a></p>
 <button id="deep">Try deep search</button>
 <p class="fine">Deep search compares longer sequences before the clock starts. If it finds no solution, the live planner takes over.</p>
 <h3>72 earlier test rounds</h3>
@@ -164,6 +164,7 @@
     <h2 id="arena-title"><img src="icon.svg" width="40" height="40" alt=""> WaterRingZero <i>Arena</i></h2>
     <div class="studio-controls">
       <span id="feed-status">Connecting</span>
+      <button id="rejoin" hidden title="Return to the public broadcast">Rejoin</button>
       <button id="arena-sound" aria-label="Arena sounds" aria-pressed="false" title="Arena sounds"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path id="arena-mute" d="m16 10 5 5m0-5-5 5"/><path id="arena-speaker" d="M16 9q3 3 0 6m3-9q5 6 0 12"/></svg></button>
       <button id="arena-pause" aria-label="Pause exhibition" title="Pause exhibition"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
       <button id="arena-skip" aria-label="Next tank" title="Next tank"><svg viewBox="0 0 24 24"><path d="M5 5v14l11-7Z" fill="currentColor"/><path d="M19 5v14"/></svg></button>
@@ -205,7 +206,11 @@
           <span id="curve-high"></span><span id="curve-low"></span><span id="curve-dot"></span>
         </div>
         <div class="arena-legend"><span id="a-baseline"></span><span id="a-latest"></span></div>
-        <div id="arena-caption"></div>
+        <div id="training-progress" hidden>
+          <div><span id="run-count"></span><span id="check-count"></span></div>
+          <div class="check-track"><i id="check-fill"></i></div>
+        </div>
+        <div id="arena-caption"><span id="validation-result"></span><span id="feed-clock"></span></div>
         <div class="mini-stats" id="mini-stats" hidden>
           <div><span>Avg. time <strong id="recent-seconds"></strong></span><svg viewBox="0 0 110 32" role="img" aria-label="Average time in recent validation checks"><path id="line-seconds"/></svg></div>
           <div><span>Avg. presses <strong id="recent-presses"></strong></span><svg viewBox="0 0 110 32" role="img" aria-label="Average presses in recent validation checks"><path id="line-presses"/></svg></div>
@@ -244,7 +249,7 @@
       <p>Each tank gets 45 seconds at normal speed. The power meter on the side that fired shows the latest stroke. The AI can wait or choose 70% or 100% power on either side. The simulator allows 60 ms for the camera and another 60 ms for the motor.</p>
       <p>Tap a tier to see its odds, totals and average scores. The count includes completed rounds, including requested bosses. Tiers change the artwork. A tier request also asks for a tough boss layout. Start with five free tickets and earn one for each round you watch for at least five seconds through the finish. Tickets have no cash value.</p>
       <p>A +1 marks each newly landed ring. Demo rounds showcase selected layouts and stay out of the totals. Round reward resets with each tank. Landing a ring earns a share of two points. Losing it gives those points back. A press costs 0.025 points and time costs up to 0.04 per decision while rings remain. Landing them all earns a five-point bonus.</p>
-      <p>The green line tracks the network alone on the earlier simulator. Arena results include the new contact solver and physics forecasts. The dashed line marks the starting policy. The trainer picks a player using wins, speed and press count. A change of a few wins can be noise.</p>
+      <p>The green line measures the network alone on the same validation layouts at each check. Arena rounds also use physics forecasts. The highest win rate and the selected player can differ. The dashed line marks the starting policy. The trainer picks a player using wins, speed and press count. A change of a few wins can be noise.</p>
       <p>The two small charts track average seconds and presses per game across up to eight recent checks. Both include timeouts. The colored bars show reward in the last 20 completed arena rounds. Taller bars above zero mean higher reward. Each gold bar marks a win.</p>
       <p id="feed-explanation"></p>
       <p>Challenge rounds favor shapes, peg counts and jet placements that beat the AI in recent rounds. Request a free Boss tank for an extra hard layout. Viewer designs can be very hard. The simulator checks peg capacity, but a win is never guaranteed.</p>
@@ -352,34 +357,36 @@
 <small>Reinforcement learning</small>
 <h2>Learning across toys</h2>
 <p>A physics teacher scored five moves at 18,420 decision points across 2,048 simulated games. A network learned to predict those scores. Another 2,304 trials tuned how it picks a move, rewarding speed and penalizing extra presses.</p>
-<p>A new experiment uses proximal policy optimization (PPO) to update the whole network. It varies tank shapes, one to five pegs, three to twelve rings, bottom and side jets, tilt, drag and input delays.</p>
-<p><b>Do the forecasts help?</b> Each of 100 layouts ran twice with a 120 ms delay. The same network cleared 11 alone and 17 with physics checks. It averaged 47.3 and 46.6 presses respectively. This small simulation test covers all ten tank families. <a href="https://github.com/Panizzutti/WaterRingZero/blob/main/stream/compare.js">Repeat the test ↗</a></p>
-<a class="go" href="#play" id="previewPPO">Watch PPO + physics with 120 ms delay →</a>
+<p>Proximal policy optimization (PPO) updates the whole network as it plays. Training varies tank shapes, one to five pegs, three to twelve rings, bottom and side jets, tilt, drag and input delays.</p>
+<p><b>Do forecasts help?</b> The demo uses a network saved after 53,248 games. With a 120 ms delay it cleared 11 of 100 layouts alone and 17 with physics forecasts. It averaged 47.3 and 46.6 presses respectively. The test covered all ten tank families. <a href="https://github.com/Panizzutti/WaterRingZero/blob/main/stream/compare.js">Repeat the test ↗</a></p>
+<a class="go" href="#play" id="previewPPO">Watch the demo with 120 ms delay →</a>
 </div>
 <div class="results" id="progress">
-<h3>Training history</h3>
-<p class="note">Select a checkpoint to compare it with Neural on the same 600 validation games with camera errors and delay.</p>
+<h3>First run · Archive</h3>
+<p class="note">Move the slider to compare PPO and Neural on the same 600 validation games with camera errors and delay.</p>
 <div id="history" hidden>
 <div class="legend"><span>PPO wins</span><span>Neural · 131 wins</span></div>
-<svg id="trend" role="img" aria-label="PPO wins over 27 evaluations, from 131 to 157 out of 600. The dashed line marks the Neural baseline." viewBox="0 0 360 128">
+<svg id="trend" role="img" aria-label="PPO wins over 46 checks, from 131 to 161 out of 600. The selected checkpoint won 162. The dashed line marks the Neural baseline." viewBox="0 0 360 128">
 <g id="grid"></g><path id="reference"/><polyline id="curve"/><circle id="point" r="6"/>
 </svg>
-<label for="checkpoint">Games trained <output id="steps"></output></label>
-<input id="checkpoint" type="range" min="0" max="26" value="26" step="1">
+<label for="checkpoint">Training games <output id="steps"></output></label>
+<input id="checkpoint" type="range" min="0" max="45" value="33" step="1">
 </div>
 <table>
 <thead><tr><th>Player</th><th>Wins / 600</th><th>Time</th><th>Presses</th></tr></thead>
 <tbody>
 <tr><th>Neural</th><td>131</td><td>39.51 s</td><td>45.52</td></tr>
-<tr id="candidate"><th>PPO</th><td>157</td><td>38.23 s</td><td>39.74</td></tr>
+<tr id="candidate"><th>PPO · Best</th><td>162</td><td>37.73 s</td><td>39.44</td></tr>
 </tbody>
 </table>
-<p class="note">The preview pairs the network saved at 53,248 games with short physics forecasts. These results measure the network alone on the earlier simulator. Means include timeouts. <a href="validation.json" target="_blank" rel="noopener">Data ↗</a></p>
+<p class="note">Both networks played without forecasts on the earlier simulator. Averages include timeouts. <a href="validation.json?v=13" target="_blank" rel="noopener">Data ↗</a></p>
 </div>
 </section>
 <section class="limit">
-<h3>Up to 1,000,000 training games</h3>
-<p>Every 2,048 games the network plays 600 validation games. Its score combines wins, the fraction of rings on pegs over time, game duration and press count. After 12 checks without a gain of at least half a point over the saved best, training stops early. The selected network and the released player then each play the same 1,000 separate games with simulated delays. <a href="https://github.com/Panizzutti/WaterRingZero/tree/main/rl/long">Training code ↗</a></p>
+<h3>Why stop at 92,160 games?</h3>
+<p>Every 2,048 games, the trainer scores wins, time on pegs, game duration and press count. It picked the network from game 67,584. After 12 more checks without a gain of at least half a point, the first run ended.</p>
+<p>On 1,000 separate test games with simulated delays, that network won <b>263 games</b>. Neural won <b>225</b> from the same starts.</p>
+<p>The second run started with that network. With revised collision physics and a fresh set of 600 validation layouts, it won 140 games before its first update. The two runs share a limit of one million training games. <a href="#arena">Check training in the Arena ↑</a> · <a href="https://github.com/Panizzutti/WaterRingZero/tree/main/rl/long">Training code ↗</a></p>
 </section>
 </div>
 <div id="camera" class="chapter" tabindex="-1">
@@ -431,5 +438,5 @@
 </section>
 </div>
 <div class="end"><a href="#top">↑ Back to the top</a><a href="https://github.com/Panizzutti/WaterRingZero">GitHub ↗</a></div>
-<script type="module" src="portal.js?v=12.2"></script>
+<script type="module" src="portal.js?v=13"></script>
 </body></html>
